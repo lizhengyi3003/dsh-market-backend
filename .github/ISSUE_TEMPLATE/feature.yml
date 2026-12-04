@@ -1,0 +1,13 @@
+name: 功能建议
+description: 描述真实使用场景与验收方式
+title: '[Feature] '
+labels: [enhancement]
+body:
+  - type: textarea
+    id: scenario
+    attributes: {label: 使用场景与当前困难}
+    validations: {required: true}
+  - type: textarea
+    id: acceptance
+    attributes: {label: 期望行为与可核验结果}
+    validations: {required: true}

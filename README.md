@@ -1,0 +1,100 @@
+# 飞船 DSH Market · Backend
+
+[![CI](https://github.com/lizhengyi3003/dsh-market-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/lizhengyi3003/dsh-market-backend/actions/workflows/ci.yml)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
+
+从真实公开来源同步 DSH 插件，以 PostgreSQL 作为日常查询入口，输出可加载的 format 1 市场索引。包括可恢复同步、安装文件校验与缓存，以及通过真实 DeepSeek Harness 调用本地工具的推荐助手。
+
+- 网站：[dsh-market.feichuan.ltd](https://dsh-market.feichuan.ltd)
+- 接口：[Swagger UI](https://dsh-market.feichuan.ltd/api/docs) · [OpenAPI](docs/openapi.json)
+- DSH 索引：[marketplace.json](https://dsh-market.feichuan.ltd/marketplace.json)
+- 前端：[dsh-market-frontend](https://github.com/lizhengyi3003/dsh-market-frontend)
+
+## 环境与启动
+
+固定基线：Node.js 24.19.0、pnpm 12.15.0、PostgreSQL 17、DSH 0.2.2-rc.5、format 1。具体库版本见 `pnpm-lock.yaml`。
+
+```sh
+pnpm install --frozen-lockfile
+cp .env.example .env
+# 填写自己的数据库 URL、至少 20 字符的管理员密码和至少 32 字符的会话秘密。
+pnpm db:migrate
+pnpm db:seed
+pnpm build
+pnpm start
+# 另一个进程运行持久化后台任务
+pnpm worker
+```
+
+API 默认端口 4311；前端开发端口 4300。`PUBLIC_URL` 必须等于浏览器实际使用的前端 origin，避免登录被来源检查拒绝。初始来源配置不伪造业务数据，管理员在普通浏览器同步中心触发真实同步后才建立目录。
+
+## 模块和业务流程
+
+`src/catalog.ts` 查询本地目录；`sync.ts` 获取、规范化、暂存和事务发布；`market.ts` 使用官方解析器；`cache.ts` 管理安装文件；`agent.ts` 控制预算与工具依据；`dsh-runtime.ts` 启动仅开放目录工具的真实 DSH 子进程。`worker.ts` 消费 PostgreSQL 中的 pg-boss 持久任务。
+
+每次同步保存原始快照 SHA-256、获取时间、来源、解析器版本与任务记录。完整验证与发布前不改变已有可用目录。插件按来源和上游标识去重，版本按插件和精确版本去重。多来源导出时按较小 priority 优先，同包同版本只输出一条；其它来源的独有版本可合并。
+
+增量同步使用条件请求、内容哈希和 npm manifest 复用；带新增、更新、失效条目的固定 A/B 实验见 `docs/evidence/incremental.json`。失效判定只在完整源快照成功后执行。目录条目上限是明确配置：公共大索引默认取前 300 个，不宣称镜像整个生态。
+
+## 数据来源与快照
+
+默认四个真实公开来源：
+
+| 来源            | 地址                                                | 输入                         |
+| --------------- | --------------------------------------------------- | ---------------------------- |
+| DSH.SO          | https://cdn.dsh.so/market/index.json                | format 1 索引，默认前 300 个 |
+| Calculator      | https://registry.npmjs.org/@qqiqiq%2Fdsh-calculator | npm 真实版本与 dist 完整性   |
+| Auto Collapse   | https://registry.npmjs.org/dsh-auto-collapse        | npm packument                |
+| Math Calculator | https://registry.npmjs.org/dsh-math-calculator      | npm packument                |
+
+原始响应持久化到 `DATA_DIR/snapshots/<sha256>.json`，数据库 `SourceSnapshot` 保存获取时间与路径；转换读取真实包名、准确 SemVer、npm publish time 和结构化来源。毫秒时间在索引中取整数 Unix 秒。原始来源标签仅代表发布方元数据，不视为本站重新安全审计。第三方插件与数据保留原许可证；本仓库许可不重新授权上游作品。
+
+## 查询与接口
+
+`GET /api/v1/plugins` 支持 `keyword`（名称/描述/包名、不区分大小写）、`tag`、`source_id`、`page`（默认 1）、`page_size`（默认 12、最大 100）和 `sort=name|synced|relevance`；relevance 当前兼容为最近同步排序，界面只提供已实现的名称和时间排序。返回 `items,total,page,pageSize,pages`，稳定排序含 ID。
+
+`GET /api/v1/plugins/:id` 返回关联版本与来源；`/versions` 单独查询版本。`GET /api/v1/tags`、`/sources`、`/stats` 提供筛选数据与概况。
+
+管理员 `POST /api/v1/auth/login` 后通过 HttpOnly Cookie 调用 `POST /api/v1/sync`（`source_id,mode`）、`POST /api/v1/sync/:id/resume`、`POST /api/v1/sources` 和缓存写接口。`GET /api/v1/sync/status` 默认最近 40 条，可按 `source_id` 或 `task_id` 查询。页面每 2 秒轮询真实任务状态。
+
+`GET /api/v1/cache` 返回校验/续传状态；`POST /api/v1/cache/jobs` 传 `version_id`。缓存仅覆盖少量真实 npm 包；Git 版本继续使用固定提交。`/marketplace.json?mirror=1` 只把已验证版本改为本站 `/npm` registry，元数据中 tarball 指向已验证本地文件；不可用版本保留上游地址。
+
+`POST /api/v1/agent/runs` 传 `prompt`；`GET /api/v1/agent/runs/:id` 读取结果和工具轨迹。真实提供方为星驰 API 的 `gpt-6.1-sol`。该服务禁止脚本直接请求，默认 `AGENT_TRANSPORT=dsh` 通过真实 DSH 运行时调用；不伪装客户端。密钥使用环境变量，不写入 profile。无匹配、缺兼容信息和工具失败均保留真实结果。
+
+非法参数 400，未登录 401，跨站请求 403，不存在 404，冲突 409，调用额度 429；内部错误只返回通用信息。完整调试说明见 Swagger。
+
+## DSH 接入与实测
+
+在 DSH 0.2.2-rc.5 的 Plugins → Experimental 开启 Custom plugin indexes，进入 Discover → Manage index sources，添加 `https://dsh-market.feichuan.ltd/marketplace.json`。或在目标 profile 的 `cordis.patch.yml` 配置：
+
+```yaml
+- id: plugin-market
+  config:
+    indexes:
+      - https://dsh-market.feichuan.ltd/marketplace.json
+```
+
+真实验收插件为 `@qqiqiq/dsh-calculator@1.2.0`，安装和加载隔离在专用 `DSH_HOME`，不修改已有工作配置。安装、索引识别及工具注册证据见 `docs/evidence/dsh-installation.json`（完成后生成）。索引必须直接返回 200 JSON，不能重定向或要求登录。
+
+## 验证
+
+```sh
+pnpm lint
+pnpm format:check
+pnpm test
+pnpm build
+# 必须使用独立且可清空的 dsh_market_test 数据库；测试不会接受生产数据库名。
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/dsh_market_test pnpm db:migrate
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/dsh_market_test pnpm test:integration
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/dsh_market_test pnpm benchmark
+```
+
+测试中的 `dsh-fixture-*` 为受控 HTTP 实验条目，只进入独立测试数据库，不冒充真实插件。覆盖去重、A/B 增量请求量、坏数据保留、恢复进度、重连查询、真实工具查询、并发缓存合并、Range 续传、非 Range 回退、哈希错误和容量回收。
+
+## 部署、文档和交付
+
+[部署和恢复](docs/OPERATIONS.md) · [架构与决策](docs/ARCHITECTURE.md) · [验收矩阵](docs/ACCEPTANCE.md) · [学习与问题记录](docs/LEARNING.md) · [贡献](CONTRIBUTING.md) · [安全](SECURITY.md)。
+
+代码与文档使用 Codex/AI 辅助实现和审查，真实数据来自上游，测试记录来自实际执行。模型没有训练；项目调用现有模型，Agent 能力来自本地工具集成。请根据代码和原始证据解释实现，勿将 AI 辅助记录写成未发生的人工训练或独立审核。
+
+AGPL-3.0-only。运行修改版网络服务时按许可证向交互用户提供对应源码；允许商业使用。详见 [LICENSE](LICENSE)。

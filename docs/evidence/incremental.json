@@ -1,0 +1,138 @@
+{
+  "fixture": "Controlled A/B source with actual HTTP manifests",
+  "initial": {
+    "format": 1,
+    "title": "Controlled fixture A",
+    "plugins": [
+      {
+        "name": "dsh-fixture-a",
+        "title": "a",
+        "description": "Controlled test fixture, never a production plugin.",
+        "metadata": {
+          "keywords": [
+            "fixture"
+          ]
+        },
+        "versions": [
+          {
+            "version": "1.0.0",
+            "publishTimestamp": 1795020576,
+            "source": {
+              "type": "npm"
+            }
+          }
+        ]
+      },
+      {
+        "name": "dsh-fixture-b",
+        "title": "b",
+        "description": "Controlled test fixture, never a production plugin.",
+        "metadata": {
+          "keywords": [
+            "fixture"
+          ]
+        },
+        "versions": [
+          {
+            "version": "1.0.0",
+            "publishTimestamp": 1795020576,
+            "source": {
+              "type": "npm"
+            }
+          }
+        ]
+      },
+      {
+        "name": "dsh-fixture-c",
+        "title": "c",
+        "description": "Controlled test fixture, never a production plugin.",
+        "metadata": {
+          "keywords": [
+            "fixture"
+          ]
+        },
+        "versions": [
+          {
+            "version": "1.0.0",
+            "publishTimestamp": 1795020576,
+            "source": {
+              "type": "npm"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "target": {
+    "format": 1,
+    "title": "Controlled fixture A",
+    "plugins": [
+      {
+        "name": "dsh-fixture-a",
+        "title": "a",
+        "description": "Controlled test fixture, never a production plugin.",
+        "metadata": {
+          "keywords": [
+            "fixture"
+          ]
+        },
+        "versions": [
+          {
+            "version": "1.0.0",
+            "publishTimestamp": 1795020576,
+            "source": {
+              "type": "npm"
+            }
+          }
+        ]
+      },
+      {
+        "name": "dsh-fixture-b",
+        "title": "Updated title",
+        "description": "Controlled test fixture, never a production plugin.",
+        "metadata": {
+          "keywords": [
+            "fixture"
+          ]
+        },
+        "versions": [
+          {
+            "version": "1.0.0",
+            "publishTimestamp": 1795020576,
+            "source": {
+              "type": "npm"
+            }
+          }
+        ]
+      },
+      {
+        "name": "dsh-fixture-d",
+        "title": "d",
+        "description": "Controlled test fixture, never a production plugin.",
+        "metadata": {
+          "keywords": [
+            "fixture"
+          ]
+        },
+        "versions": [
+          {
+            "version": "1.0.0",
+            "publishTimestamp": 1795020576,
+            "source": {
+              "type": "npm"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "incremental": {
+    "requests": 3,
+    "bytes": 1271
+  },
+  "full": {
+    "requests": 4,
+    "bytes": 1531
+  },
+  "finalDataEqual": true
+}

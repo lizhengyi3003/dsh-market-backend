@@ -1,0 +1,39 @@
+# 架构与设计决策
+
+前后端各自独立 Git 仓库。前端只依赖 HTTP 契约，API 与 Worker 属于后端同一代码版本、不同进程。Nginx 在一个域名下路由前端、API、索引和 npm 镜像；Cloudflare Tunnel 连接 Nginx，业务服务不开放公网端口。
+
+```mermaid
+flowchart LR
+  Browser[浏览器与 DSH] --> Cloudflare[Cloudflare HTTPS]
+  Cloudflare --> Tunnel[独立 cloudflared]
+  Tunnel --> Web[Nginx 与 Vue]
+  Web --> API[NestJS API]
+  API --> DB[(PostgreSQL)]
+  Worker[后台 Worker] --> DB
+  Worker --> Sources[真实公开来源]
+  Worker --> Files[(快照与已校验文件)]
+  Worker --> DSH[受限 DSH 运行时]
+  DSH --> Provider[配置的模型服务]
+```
+
+## 数据一致性
+
+来源获取和校验、完整快照、规范化暂存、事务发布形成明确边界。任务中断不让目录处于部分新旧混合状态。SourceSnapshot、StagedPlugin 和 SyncRecord.cursor 保存恢复依据。进程崩溃后 Worker 识别失去心跳的任务，管理员恢复已保存进度。
+
+唯一约束分别为 Plugin(sourceId,upstreamId)、PluginVersion(pluginId,version)、StagedPlugin(syncId,upstreamId)、CachedArtifact(versionId)。数据库 advisory transaction lock 串行化同来源触发和同文件创建；条件更新只允许一个 Worker 领取任务。数据库约束保障最终幂等，不依赖消息只投递一次。
+
+增量模式先比较元数据哈希。未变条目复用已有 npm manifest，变化条目验证真实 npm bundle 和 dist。固定 A/B HTTP 实验比较请求次数与最终结果；整个上游 JSON 仍需要获取时如实计入字节数。
+
+## 文件状态
+
+元数据、结构化安装来源、缓存文件分别保存。npm 元数据提供预期 SRI，下载内容计算实际哈希，一致后原子重命名才进入 ready。部分文件保留 .part、ETag 和字节数；Range 不支持时覆盖完整下载，绝不拼接 200 响应。只有目录中存在的 npm 包可进入镜像路径，未缓存依赖继续由 registry 原始地址获取。
+
+## Agent
+
+星驰 API 当前密钥仅列出 gpt-6.1-sol，并明确限制脚本直连。默认以真实 DSH 0.2.2-rc.5 sdk-minimal profile 执行，关闭文件、Shell 和工作目录工具，仅加载本站 search_plugins、get_plugin_details、compare_plugins。回调通过随机鉴权的 loopback HTTP 服务，只在本次执行期间存在。子进程不继承数据库密码、管理员密码等秘密。每个回答保存真实工具参数、结果、时间与耗时。
+
+## 工程边界
+
+PostgreSQL 同时承载业务与 pg-boss 任务，适配单台 2 核约 3.4 GiB 服务器。缓存有 1 GiB 上限，单文件 64 MiB，Worker 按队列串行领取。此部署不是多机高可用；更新可能有短暂切换。数据库迁移先采用可兼容结构变更，应用回退不等于数据库自动回退。
+
+界面采用自定义 Vue/CSS 组件，使用 Material 风格的清晰导航、表单和反馈；没有引入首版计划中的 Vuetify。同步与 Agent 进度使用有界轮询，没有申报 SSE。上述调整减少运行依赖并使最终实现与实际验收一致。

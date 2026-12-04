@@ -1,0 +1,21 @@
+
+ RUN  v3.2.7 D:/project/web/dsh-market/backend
+
+ ✓ test/integration/persistence.test.ts (11 tests) 16073ms
+   ✓ catalog publication and recovery > deduplicates concurrent triggers and repeated snapshots  3178ms
+   ✓ catalog publication and recovery > uses fewer requests for A-to-B incremental sync and reaches the same final catalog  4438ms
+   ✓ catalog publication and recovery > keeps the last successful catalog and success time after malformed upstream data  640ms
+   ✓ catalog publication and recovery > resumes a checkpointed snapshot without repeating or omitting entries  1399ms
+   ✓ catalog publication and recovery > serves local search after reconnect and exports a validated unique index  536ms
+   ✓ catalog publication and recovery > handles no-match, missing compatibility and tool errors using real local tools  406ms
+   ✓ artifact transport > merges concurrent requests and exposes only a hash-verified complete file  1641ms
+   ✓ artifact transport > resumes a partial file when the server supports byte ranges  1045ms
+   ✓ artifact transport > restarts safely when the server ignores a range request  947ms
+   ✓ artifact transport > rejects a valid transfer whose bytes fail the upstream hash  703ms
+   ✓ artifact transport > evicts old idle files without deleting recently used files  739ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  15:18:35
+   Duration  17.05s (transform 105ms, setup 0ms, collect 643ms, tests 16.07s, environment 0ms, prepare 105ms)
+

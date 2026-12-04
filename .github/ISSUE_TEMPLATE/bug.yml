@@ -1,0 +1,17 @@
+name: 缺陷报告
+description: 提供可以复现的问题与证据
+title: '[Bug] '
+labels: [bug]
+body:
+  - type: textarea
+    id: behavior
+    attributes: {label: 触发条件、预期和实际行为}
+    validations: {required: true}
+  - type: textarea
+    id: reproduce
+    attributes: {label: 最小复现步骤与脱敏证据}
+    validations: {required: true}
+  - type: input
+    id: environment
+    attributes: {label: 浏览器、系统、项目或 DSH 完整版本}
+    validations: {required: true}
