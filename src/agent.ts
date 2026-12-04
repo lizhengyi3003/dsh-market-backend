@@ -1,5 +1,6 @@
 import {createHmac} from 'node:crypto';
 import {
+  BadRequestException,
   HttpException,
   Inject,
   Injectable,
@@ -7,8 +8,13 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import {z} from 'zod';
+import {
+  ProviderTurnLimitError,
+  responseReachedTurnLimit,
+  retryWithFreshSession,
+} from './agent-session.js';
 import {Catalog} from './catalog.js';
-import {config, safeError} from './config.js';
+import {config, redactServerSecrets, safeError} from './config.js';
 import {Database} from './database.js';
 import {Queue} from './queue.js';
 import {DSH_VERSION, jsonValue} from './market.js';
@@ -65,6 +71,15 @@ interface ModelItem {
   content?: {type: string; text?: string}[];
 }
 
+function agentJson(value: unknown): unknown {
+  return JSON.parse(
+    JSON.stringify(value ?? null, (_key, item) => {
+      if (typeof item === 'bigint') return item.toString();
+      return typeof item === 'string' ? redactServerSecrets(item) : item;
+    }),
+  );
+}
+
 @Injectable()
 export class AgentService {
   constructor(
@@ -77,6 +92,8 @@ export class AgentService {
     z.string().trim().min(2).max(1200).parse(prompt);
     if (!config.AGENT_API_KEY)
       throw new ServiceUnavailableException('Agent 尚未配置模型密钥。');
+    if (redactServerSecrets(prompt) !== prompt)
+      throw new BadRequestException('请移除输入中的私密凭据。');
     const ipHash = createHmac('sha256', config.SESSION_SECRET)
       .update(ip)
       .digest('hex');
@@ -125,9 +142,9 @@ export class AgentService {
   ): Promise<unknown> {
     if (name === 'search_plugins') {
       const args = z
-        .object({
-          keyword: z.string().max(120),
-          tag: z.string().max(100).optional(),
+        .strictObject({
+          keyword: z.string().trim().max(120),
+          tag: z.string().trim().max(100).optional(),
         })
         .parse(input);
       const result = await this.catalog.list({
@@ -138,6 +155,16 @@ export class AgentService {
       result.items.forEach(item => allowed.add(item.id));
       return {
         ...result,
+        items: result.items.map(item => ({
+          id: item.id,
+          packageName: item.packageName,
+          title: item.title.slice(0, 200),
+          description: item.description?.slice(0, 600),
+          source: {name: item.source.name, url: item.source.url},
+          lastSyncedAt: item.lastSyncedAt,
+          latestVersion: item.latestVersion,
+          versionCount: item.versionCount,
+        })),
         limitation: '兼容性 unknown 表示上游未声明，不能据此保证可加载。',
       };
     }
@@ -148,8 +175,8 @@ export class AgentService {
       return {
         id: row.id,
         packageName: row.packageName,
-        title: row.title,
-        description: row.description,
+        title: row.title.slice(0, 200),
+        description: row.description?.slice(0, 600),
         source: {name: row.source.name, url: row.source.url},
         lastSyncedAt: row.lastSyncedAt,
         versions: row.versions.slice(0, 8).map(v => ({
@@ -161,11 +188,11 @@ export class AgentService {
       };
     };
     if (name === 'get_plugin_details')
-      return detail(z.object({id: z.uuid()}).parse(input).id);
+      return detail(z.strictObject({id: z.uuid()}).parse(input).id);
     if (name === 'compare_plugins')
       return Promise.all(
         z
-          .object({ids: z.array(z.uuid()).min(2).max(4)})
+          .strictObject({ids: z.array(z.uuid()).min(2).max(4)})
           .parse(input)
           .ids.map(detail),
       );
@@ -181,40 +208,41 @@ export class AgentService {
     const run = await this.db.agentRun.findUniqueOrThrow({where: {id}});
     const history: unknown[] = [{role: 'user', content: run.prompt}];
     const allowed = new Set<string>();
+    let successfulTools = 0;
     try {
       if (config.AGENT_TRANSPORT === 'dsh') {
         const {runNativeAgent} = await import('./dsh-runtime.js');
-        const answer = await runNativeAgent(run.prompt, async (name, args) => {
+        const execute = async (name: string, args: unknown) => {
           const start = Date.now();
           let result: unknown;
           try {
             result = await this.executeTool(name, args, allowed);
-          } catch (error) {
-            result = {error: safeError(error)};
+            successfulTools++;
+          } catch {
+            result = {error: '目录工具请求失败，请检查参数和搜索结果。'};
           }
-          const serialized = JSON.parse(
-            JSON.stringify(result, (_key, value) =>
-              typeof value === 'bigint' ? value.toString() : value,
-            ),
-          ) as unknown;
+          const serialized = agentJson(result);
           await this.db.agentToolCall.create({
             data: {
               runId: id,
               tool: name,
-              arguments: jsonValue(args),
+              arguments: jsonValue(agentJson(args)),
               result: jsonValue(serialized),
               durationMs: Date.now() - start,
             },
           });
           return serialized;
-        });
-        if (!(await this.db.agentToolCall.count({where: {runId: id}})))
-          throw new Error('回答缺少真实工具记录。');
-        const links = [...answer.matchAll(/\/plugins\/([0-9a-f-]{36})/gi)].map(
-          x => x[1]!,
+        };
+        const deadline = Date.now() + 180000;
+        const answer = await retryWithFreshSession(
+          () => runNativeAgent(run.prompt, execute, deadline),
+          () => {
+            allowed.clear();
+            successfulTools = 0;
+          },
+          deadline,
         );
-        if (links.some(link => !allowed.has(link)))
-          throw new Error('模型回答包含未经工具核验的插件引用。');
+        this.verifyAnswer(answer, allowed, successfulTools);
         await this.db.agentRun.update({
           where: {id},
           data: {status: 'succeeded', answer, finishedAt: new Date()},
@@ -243,7 +271,8 @@ export class AgentService {
           }),
         });
         if (!response.ok) {
-          await response.body?.cancel();
+          if (await responseReachedTurnLimit(response))
+            throw new ProviderTurnLimitError();
           throw new Error(`模型服务返回 HTTP ${response.status}。`);
         }
         const output = (await response.json()) as {
@@ -272,19 +301,16 @@ export class AgentService {
                 timer.unref();
               }),
             ]);
-          } catch (error) {
-            result = {error: safeError(error)};
+            successfulTools++;
+          } catch {
+            result = {error: '目录工具请求失败，请检查参数和搜索结果。'};
           }
-          const serialized = JSON.parse(
-            JSON.stringify(result, (_k, v) =>
-              typeof v === 'bigint' ? v.toString() : v,
-            ),
-          ) as unknown;
+          const serialized = agentJson(result);
           await this.db.agentToolCall.create({
             data: {
               runId: id,
               tool: call.name || 'unknown',
-              arguments: jsonValue(args),
+              arguments: jsonValue(agentJson(args)),
               result: jsonValue(serialized),
               durationMs: Date.now() - start,
             },
@@ -301,14 +327,7 @@ export class AgentService {
           .filter(x => x.type === 'output_text')
           .map(x => x.text || '')
           .join('\n');
-        if (!answer.trim()) throw new Error('模型没有返回可展示的回答。');
-        const links = [...answer.matchAll(/\/plugins\/([0-9a-f-]{36})/gi)].map(
-          x => x[1]!,
-        );
-        if (links.some(link => !allowed.has(link)))
-          throw new Error('模型回答包含无法在工具记录中核验的插件引用。');
-        if (!(await this.db.agentToolCall.count({where: {runId: id}})))
-          throw new Error('回答缺少真实工具记录。');
+        this.verifyAnswer(answer, allowed, successfulTools);
         await this.db.agentRun.update({
           where: {id},
           data: {status: 'succeeded', answer, finishedAt: new Date()},
@@ -326,5 +345,18 @@ export class AgentService {
         },
       });
     }
+  }
+
+  private verifyAnswer(
+    answer: string,
+    allowed: Set<string>,
+    successfulTools: number,
+  ) {
+    if (!answer.trim() || redactServerSecrets(answer) !== answer)
+      throw new Error('模型未返回可展示的目录结果。');
+    if (!successfulTools) throw new Error('回答缺少成功的目录工具调用。');
+    const links = answer.matchAll(/\/plugins\/([0-9a-z-]+)/gi);
+    if ([...links].some(link => !allowed.has(link[1]!.toLowerCase())))
+      throw new Error('模型回答包含未经工具核验的插件引用。');
   }
 }

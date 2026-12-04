@@ -33,10 +33,22 @@ export const upstreamHosts = new Set(
   config.SOURCE_HOSTS.split(',').map(x => x.trim()),
 );
 
+/** Remove exact configured secrets, including keys without a known prefix. */
+export function redactServerSecrets(value: string): string {
+  for (const secret of [
+    config.AGENT_API_KEY,
+    config.ADMIN_PASSWORD,
+    config.SESSION_SECRET,
+  ]) {
+    if (secret) value = value.replaceAll(secret, '[redacted]');
+  }
+  return value;
+}
+
 /** Removes credentials and internal connection strings from stored errors. */
 export function safeError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
-  return message
+  return redactServerSecrets(message)
     .replace(/sk-[A-Za-z0-9_-]+/g, '[redacted]')
     .replace(/postgres(?:ql)?:\/\/\S+/g, '[database]')
     .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
