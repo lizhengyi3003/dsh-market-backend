@@ -30,7 +30,9 @@ flowchart LR
 
 ## Agent
 
-星驰 API 当前密钥仅列出 gpt-6.1-sol，并明确限制脚本直连。默认以真实 DSH 0.2.2-rc.5 sdk-minimal profile 执行，关闭文件、Shell 和工作目录工具，仅加载本站 search_plugins、get_plugin_details、compare_plugins。回调通过随机鉴权的 loopback HTTP 服务，只在本次执行期间存在。子进程不继承数据库密码、管理员密码等秘密。每个回答保存真实工具参数、结果、时间与耗时。
+星驰 API 当前密钥仅列出 gpt-6.1-sol，并明确限制脚本直连。默认以真实 DSH 0.2.2-rc.5 sdk-minimal profile 执行，关闭文件、Shell 和工作目录工具，仅加载本站 search_plugins、get_plugin_details、compare_plugins。回调通过随机鉴权的 loopback HTTP 服务，只在本次执行期间存在。子进程不继承数据库密码、管理员密码或模型密钥，只持有临时回调令牌。每个回答保存真实工具参数、结果、时间与耗时。
+
+任务持久化联网、思考深度和 Fast 选项。DSH 请求由同一 loopback 服务的固定 `/v1/responses` 路径转发，保留真实 SDK 请求头，在服务器添加选定的 `reasoning.effort`、`service_tier` 及可选的原生 `web_search`。SSE 逐块转发并解析搜索调用、引用和实际服务档位；来源按 URL 去重并限制数量。原生搜索没有提供耗时时存为 0，界面标为「原生联网」。服务器只访问已配置的模型提供方，不抓取模型生成的 URL。Fast 请求与实际服务档位分别记录，允许如实呈现提供方回落。
 
 助手支持各种话题，普通问题无需调用工具。应用不设置每日或每 IP 每小时的提问配额，公开查询与提问也不使用管理员写接口的 HTTP 频率限制。三个工具的能力始终只读，话题范围不会扩大其权限；后台保存任务与工具日志是服务自身行为。请求体大小、单次执行时限和工具循环保护用于约束一次任务的资源消耗，不限制用户累计提问次数。每次问题仍是独立任务，不自动延续前次上下文。返回文本由 Vue 文本插值展示，不作为 HTML 执行。
 

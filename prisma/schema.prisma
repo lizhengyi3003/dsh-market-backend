@@ -145,16 +145,21 @@ model CachedArtifact {
 }
 
 model AgentRun {
-  id         String          @id @default(uuid())
-  ipHash     String
-  prompt     String
-  status     String          @default("queued")
-  model      String
-  answer     String?
-  error      String?
-  createdAt  DateTime        @default(now())
-  finishedAt DateTime?
-  calls      AgentToolCall[]
+  id              String          @id @default(uuid())
+  ipHash          String
+  prompt          String
+  status          String          @default("queued")
+  model           String
+  webSearch       Boolean         @default(false)
+  reasoningEffort String          @default("low")
+  fast            Boolean         @default(false)
+  serviceTier     String?
+  sources         Json            @default("[]")
+  answer          String?
+  error           String?
+  createdAt       DateTime        @default(now())
+  finishedAt      DateTime?
+  calls           AgentToolCall[]
 
   @@index([ipHash, createdAt])
 }

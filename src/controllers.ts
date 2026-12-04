@@ -22,6 +22,7 @@ import {
 import type {FastifyReply, FastifyRequest} from 'fastify';
 import {z} from 'zod';
 import {AgentService} from './agent.js';
+import {agentOptionsSchema} from './agent-options.js';
 import {Auth} from './auth.js';
 import {CacheService} from './cache.js';
 import {Catalog} from './catalog.js';
@@ -216,15 +217,25 @@ export class AgentController {
     schema: {
       type: 'object',
       required: ['prompt'],
-      properties: {prompt: {type: 'string', minLength: 1}},
+      properties: {
+        prompt: {type: 'string', minLength: 1},
+        webSearch: {type: 'boolean', default: false},
+        reasoningEffort: {
+          type: 'string',
+          enum: ['low', 'medium', 'high', 'xhigh'],
+          default: 'low',
+        },
+        fast: {type: 'boolean', default: false},
+      },
     },
   })
   create(@Body() body: unknown, @Req() request: FastifyRequest) {
     this.auth.checkOrigin(request);
-    return this.agent.create(
-      z.object({prompt: z.string()}).parse(body).prompt,
-      request.ip,
-    );
+    const {prompt, ...options} = agentOptionsSchema
+      .extend({prompt: z.string()})
+      .strict()
+      .parse(body);
+    return this.agent.create(prompt, request.ip, options);
   }
 
   @Get('runs/:id')

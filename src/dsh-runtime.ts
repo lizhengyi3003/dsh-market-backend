@@ -3,9 +3,18 @@ import {createServer} from 'node:http';
 import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {join, resolve} from 'node:path';
-import {DeepSeekHarness} from '@deepseek-ai/dsh-sdk-client';
+import {
+  DeepSeekHarness,
+  type DeepSeekHarnessOptions,
+} from '@deepseek-ai/dsh-sdk-client';
 import {config, dataDir} from './config.js';
 import {isProviderTurnLimit, ProviderTurnLimitError} from './agent-session.js';
+import {forwardModelRequest} from './agent-gateway.js';
+import {
+  agentOptionsSchema,
+  type AgentOptions,
+  type ModelObservation,
+} from './agent-options.js';
 
 const maxModelTurns = 12;
 
@@ -14,6 +23,8 @@ export async function runNativeAgent(
   prompt: string,
   execute: (name: string, args: unknown) => Promise<unknown>,
   deadline: number,
+  options: AgentOptions = agentOptionsSchema.parse({}),
+  observe?: (observation: ModelObservation) => Promise<void>,
 ): Promise<string> {
   const token = randomBytes(32).toString('hex');
   await mkdir(dataDir, {recursive: true});
@@ -21,13 +32,36 @@ export async function runNativeAgent(
   let harness: DeepSeekHarness | undefined;
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let toolCount = 0;
+  const pending = new Set<Promise<void>>();
+  let gatewayFailure: unknown;
   const server = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
     if (
       request.method !== 'POST' ||
-      request.url !== '/tool' ||
       request.headers.authorization !== `Bearer ${token}`
     ) {
+      response.writeHead(403).end('{}');
+      return;
+    }
+    if (request.url === '/v1/responses') {
+      const operation = forwardModelRequest(
+        request,
+        response,
+        options,
+        deadline,
+      )
+        .then(value => observe?.(value))
+        .catch(error => {
+          gatewayFailure = error;
+          if (!response.headersSent) response.writeHead(502);
+          response.end();
+        });
+      pending.add(operation);
+      await operation;
+      pending.delete(operation);
+      return;
+    }
+    if (request.url !== '/tool') {
       response.writeHead(403).end('{}');
       return;
     }
@@ -81,8 +115,8 @@ export async function runNativeAgent(
       TEMP: directory,
       TMP: directory,
       DSH_PRIMARY_RUNTIME: '',
-      AGENT_API_KEY: config.AGENT_API_KEY,
-      AGENT_BASE_URL: config.AGENT_BASE_URL,
+      AGENT_API_KEY: token,
+      AGENT_BASE_URL: `http://127.0.0.1:${address.port}/v1`,
       AGENT_MODEL: config.AGENT_MODEL,
       MARKET_TOOL_URL: `http://127.0.0.1:${address.port}/tool`,
       MARKET_TOOL_TOKEN: token,
@@ -101,6 +135,9 @@ export async function runNativeAgent(
       provider: 'market-provider',
       model: config.AGENT_MODEL,
       maxTokens: 5000,
+      // The public enum is validated before crossing the SDK's branded string boundary.
+      reasoningEffort:
+        options.reasoningEffort as DeepSeekHarnessOptions['reasoningEffort'],
       env: childEnv,
       initializeTimeoutMs: Math.min(30000, remaining),
       requestTimeoutMs: remaining,
@@ -130,6 +167,9 @@ export async function runNativeAgent(
         timeout.unref();
       }),
     ]);
+    await Promise.all(pending);
+    if (gatewayFailure)
+      throw new Error('模型连接或联网记录保存失败，请稍后重试。');
     if (result.finishReason !== 'completed') {
       for (const event of result.events) {
         if (

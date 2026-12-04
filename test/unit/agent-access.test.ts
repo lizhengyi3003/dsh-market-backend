@@ -65,10 +65,12 @@ describe('Agent public questions and read-only access', () => {
     const answer = '空气分子对短波长蓝光的散射更强。';
     vi.mocked(runNativeAgent).mockResolvedValueOnce(answer);
     await agent.process('run-id');
-    expect(db.agentRun.update).toHaveBeenCalledWith({
-      where: {id: 'run-id'},
-      data: {status: 'succeeded', answer, finishedAt: expect.any(Date)},
-    });
+    expect(db.agentRun.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {id: 'run-id'},
+        data: expect.objectContaining({status: 'succeeded', answer}),
+      }),
+    );
     expect(db.agentToolCall.create).not.toHaveBeenCalled();
     expect(catalog.list).not.toHaveBeenCalled();
   });
@@ -110,10 +112,66 @@ describe('Agent public questions and read-only access', () => {
       'get_plugin_details',
       'compare_plugins',
     ]);
+    expect(db.agentRun.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {id: 'run-id'},
+        data: expect.objectContaining({status: 'succeeded', answer}),
+      }),
+    );
+    expect(db.agentToolCall.create).not.toHaveBeenCalled();
+  });
+
+  it('persists the selected controls and rejects unknown reasoning levels', async () => {
+    const {agent, db} = fixture();
+    await agent.create('查找 Vue 最新版本', '192.0.2.10', {
+      webSearch: true,
+      fast: true,
+      reasoningEffort: 'high',
+    });
+    expect(db.agentRun.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        webSearch: true,
+        fast: true,
+        reasoningEffort: 'high',
+      }),
+    });
+    await expect(
+      agent.create('问题', '192.0.2.10', {reasoningEffort: 'arbitrary'}),
+    ).rejects.toThrow();
+  });
+
+  it('uses queued controls and persists native search evidence with the actual service tier', async () => {
+    const {agent, db} = fixture();
+    const options = {webSearch: true, fast: true, reasoningEffort: 'high'};
+    db.agentRun.findUniqueOrThrow.mockResolvedValueOnce({
+      id: 'run-id',
+      status: 'queued',
+      prompt: '查找 Vue 最新版本',
+      ...options,
+    });
+    const sources = [{title: 'Vue', url: 'https://vuejs.org/'}];
+    vi.mocked(runNativeAgent).mockImplementationOnce(
+      async (_prompt, _execute, _deadline, selected, observe) => {
+        expect(selected).toEqual(options);
+        await observe?.({
+          serviceTier: 'default',
+          sources,
+          searches: [{id: 'search-1', query: 'Vue latest version', sources}],
+        });
+        return 'Vue 官方发布信息。';
+      },
+    );
+    await agent.process('run-id');
+    expect(db.agentToolCall.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({tool: 'web_search', result: {sources}}),
+    });
     expect(db.agentRun.update).toHaveBeenCalledWith({
       where: {id: 'run-id'},
-      data: {status: 'succeeded', answer, finishedAt: expect.any(Date)},
+      data: expect.objectContaining({
+        status: 'succeeded',
+        sources,
+        serviceTier: 'default',
+      }),
     });
-    expect(db.agentToolCall.create).not.toHaveBeenCalled();
   });
 });

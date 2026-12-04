@@ -1,0 +1,6 @@
+ALTER TABLE "AgentRun"
+  ADD COLUMN "webSearch" BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN "reasoningEffort" TEXT NOT NULL DEFAULT 'low',
+  ADD COLUMN "fast" BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN "serviceTier" TEXT,
+  ADD COLUMN "sources" JSONB NOT NULL DEFAULT '[]';

@@ -328,6 +328,19 @@
                   "prompt": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "webSearch": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "reasoningEffort": {
+                    "type": "string",
+                    "enum": ["low", "medium", "high", "xhigh"],
+                    "default": "low"
+                  },
+                  "fast": {
+                    "type": "boolean",
+                    "default": false
                   }
                 }
               }
