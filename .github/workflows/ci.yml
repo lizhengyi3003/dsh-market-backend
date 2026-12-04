@@ -104,9 +104,3 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" "deploy backend $REVISION"
-      - name: Verify HTTPS application endpoints
-        run: |
-          set -euo pipefail
-          curl --fail --retry 5 --retry-delay 3 https://dsh-market.feichuan.ltd/healthz
-          curl --fail --retry 5 --retry-delay 3 https://dsh-market.feichuan.ltd/api/v1/plugins?page_size=1
-          curl --fail --retry 5 --retry-delay 3 -o /dev/null https://dsh-market.feichuan.ltd/marketplace.json

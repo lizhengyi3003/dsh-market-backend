@@ -28,7 +28,7 @@ docker compose up -d --wait api worker web tunnel
 
 两仓库 Actions 检查通过后推送 GHCR 完整 SHA 标签，使用受限 SSH 执行 release.sh。后端更新前 pg_dump，运行迁移，再更新 api、worker 和依赖它们的 web；前端更新只替换 web。`.env.previous` 保存上一应用镜像配置，失败时回退镜像。发布记录写入 deployments.log。
 
-应用发布使用锁避免两仓库同时切换。管理员变更服务器脚本时应先校验 `bash -n`，维护 Compose 与脚本版本。备份不包含模型密钥；秘密应另行安全保管。
+应用发布使用锁避免两仓库同时切换。受限 SSH 命令在服务器检查源站首页、健康端点、目录 API 和市场索引，源站检查失败时回退镜像。成功后记录实际版本，再通过 Cloudflare 公网 HTTPS 检查同一组端点。公网检查失败会使 Actions 报错，便于排查边缘或 Tunnel。管理员变更服务器脚本时应先校验 `bash -n`，维护 Compose 与脚本版本。备份不包含模型密钥；秘密应另行安全保管。
 
 ## 备份与恢复
 

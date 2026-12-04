@@ -1,16 +1,16 @@
 {
-  "id": "94f5b4cf-2ec5-4789-a922-9d938d3131b7",
+  "id": "191ace6a-30c8-4fb5-ac62-b344b9dfa07b",
   "prompt": "帮我找可以做数学计算的插件，读取详情，比较至少两款插件，说明准确版本、来源和兼容信息限制。",
   "status": "succeeded",
   "model": "gpt-6.1-sol",
-  "answer": "已读取详情并完成两款插件的对比。针对 **DSH 0.2.2-rc.5，优先考虑 `dsh-math-calculator` 3.2.1**：它覆盖的数学功能更广，目录也标记为兼容。如果重点是批量表达式或金额小数计算，可以考虑 `@qqiqiq/dsh-calculator` 1.2.0，但其兼容性尚未明确。\n\n| 插件 | 精确版本 | 用途依据（来自插件详情） | 来源 | 对目标 DSH 的兼容信息 |\n|---|---|---|---|---|\n| [dsh-math-calculator](/plugins/5610daac-68f5-434d-889f-2c4396f35cd7) | `3.2.1` | BigNumber 64 位求值、符号微积分、线性代数、统计概率与回归、微分方程、单位换算和 803 条公式库；描述声明全部本地执行、不联网 | `npm · Math Calculator`；安装来源为 npm 官方 registry | **`compatible`**；声明的 DSH 范围为 `>=0.1.1-rc.2 <0.4.0` |\n| [@qqiqiq/dsh-calculator](/plugins/ff83db64-4de1-45d5-b0fa-96c95d7a7977) | `1.2.0` | 手写解析器、不使用 `eval`；支持每批 50 个表达式、矩阵、数值微积分，以及适合金额计算的精确十进制模式 | `npm · DSH Calculator`；安装来源为 npm 官方 registry | **`unknown`**；`dshEngine` 未声明，不能保证在 DSH 0.2.2-rc.5 上加载 |\n\n本地目录最近同步时间为：\n\n- `dsh-math-calculator`：**2026-12-04 06:42:54.299 UTC**。\n- `@qqiqiq/dsh-calculator`：**2026-12-04 06:42:56.396 UTC**。\n\n以上功能依据是插件描述，兼容结论依据是目录元数据，尚未经过实际加载或计算测试。`compatible` 不等于运行验证通过；`unknown` 表示缺少上游兼容声明，既不能认定不兼容，也不能保证可加载。",
+  "answer": "已找到两款数学计算插件，已读取详情并完成对比。**针对 DSH 0.2.2-rc.5，优先考虑 `dsh-math-calculator@3.2.1`**：功能覆盖更广，且目录标记为兼容。\n\n以下比较的是本地目录记录的最新版本；功能依据均为插件描述。\n\n| 对比项 | [dsh-math-calculator](/plugins/5610daac-68f5-434d-889f-2c4396f35cd7) | [@qqiqiq/dsh-calculator](/plugins/ff83db64-4de1-45d5-b0fa-96c95d7a7977) |\n|---|---|---|\n| **准确版本** | **`3.2.1`** | **`1.2.0`** |\n| 数学计算能力 | BigNumber 64 位求值、符号微积分、线性代数、统计概率与回归、微分方程、单位换算、803 条公式库 | 每批最多 50 个表达式、矩阵、数值微积分，以及面向金额计算的精确十进制模式 |\n| 其他用途依据 | 描述注明全部本地执行、不联网，包含物理常数推演 | 描述注明采用手写解析器，不使用 `eval` |\n| 来源 | `npm · Math Calculator`，安装来源为 npm | `npm · DSH Calculator`，安装来源为 npm |\n| 最近同步时间（UTC） | `2026-12-04T06:42:54.299Z` | `2026-12-04T07:34:07.335Z` |\n| 声明的 DSH 版本范围 | `>=0.1.1-rc.2 <0.4.0` | 未声明，`dshEngine: null` |\n| 对目标 DSH 的兼容信息 | `compatible`：本地目录判定与 `0.2.2-rc.5` 兼容 | **`unknown`：上游未声明兼容范围，不能保证可以加载** |\n\n两款的 npm registry 均为 `https://registry.npmjs.org`。\n\n选择建议：\n\n- **需要符号微积分、统计、微分方程或更全面的数学工具**：优先选 `dsh-math-calculator@3.2.1`，兼容信息也更明确。\n- **主要需要批量表达式、数值微积分或金额的小数运算**：可考虑 `@qqiqiq/dsh-calculator@1.2.0`，但其对目标 DSH 的兼容性仍未知。\n\n以上兼容信息来自目录记录和上游声明，未做实际加载验证；`compatible` 不代表已通过运行测试，`unknown` 也不能解释为兼容或不兼容。",
   "error": null,
-  "createdAt": "2026-12-04T07:05:10.872Z",
-  "finishedAt": "2026-12-04T07:06:18.427Z",
+  "createdAt": "2026-12-04T07:37:51.626Z",
+  "finishedAt": "2026-12-04T07:38:51.093Z",
   "calls": [
     {
-      "id": "681b855d-1f16-4da2-9901-023e1b11f1d0",
-      "runId": "94f5b4cf-2ec5-4789-a922-9d938d3131b7",
+      "id": "488f418d-8bb3-4082-b23e-036740b80791",
+      "runId": "191ace6a-30c8-4fb5-ac62-b344b9dfa07b",
       "tool": "search_plugins",
       "arguments": {
         "tag": "",
@@ -40,13 +40,13 @@
               "id": "b15150fb-9af4-46de-b6f9-3bca8d631002",
               "url": "https://registry.npmjs.org/@qqiqiq%2Fdsh-calculator",
               "name": "npm · DSH Calculator",
-              "lastSuccessfulAt": "2026-12-04T06:42:56.396Z"
+              "lastSuccessfulAt": "2026-12-04T07:34:07.335Z"
             },
             "category": null,
             "homepage": "https://github.com/QqiqiQ/dsh-calculator#readme",
             "sourceId": "b15150fb-9af4-46de-b6f9-3bca8d631002",
             "createdAt": "2026-12-04T06:42:56.427Z",
-            "updatedAt": "2026-12-04T06:42:56.580Z",
+            "updatedAt": "2026-12-04T07:34:07.369Z",
             "repository": {
               "url": "https://github.com/QqiqiQ/dsh-calculator"
             },
@@ -54,7 +54,7 @@
             "contentHash": "941e70256234668f77506c88a47e59e21a2181cc3a18a56bb71a3cbfcbfa3c9b",
             "description": "Deterministic math tool for DSH agents: hand-written parser (no eval), 50-expression batches, matrices, numeric calculus and an exact-decimal mode for money math.",
             "packageName": "@qqiqiq/dsh-calculator",
-            "lastSyncedAt": "2026-12-04T06:42:56.396Z",
+            "lastSyncedAt": "2026-12-04T07:34:07.335Z",
             "versionCount": 3,
             "latestVersion": {
               "id": "b6b920d2-6ad5-4f7a-85cf-51e9623781e5",
@@ -123,12 +123,12 @@
         "dshVersion": "0.2.2-rc.5",
         "limitation": "兼容性 unknown 表示上游未声明，不能据此保证可加载。"
       },
-      "durationMs": 410,
-      "createdAt": "2026-12-04T07:05:27.761Z"
+      "durationMs": 305,
+      "createdAt": "2026-12-04T07:38:07.964Z"
     },
     {
-      "id": "6b90b38a-255d-4b90-8558-398a71213991",
-      "runId": "94f5b4cf-2ec5-4789-a922-9d938d3131b7",
+      "id": "c5af3be7-1624-421b-bf47-3f19eb78283d",
+      "runId": "191ace6a-30c8-4fb5-ac62-b344b9dfa07b",
       "tool": "get_plugin_details",
       "arguments": {
         "id": "ff83db64-4de1-45d5-b0fa-96c95d7a7977"
@@ -171,14 +171,14 @@
         ],
         "description": "Deterministic math tool for DSH agents: hand-written parser (no eval), 50-expression batches, matrices, numeric calculus and an exact-decimal mode for money math.",
         "packageName": "@qqiqiq/dsh-calculator",
-        "lastSyncedAt": "2026-12-04T06:42:56.396Z"
+        "lastSyncedAt": "2026-12-04T07:34:07.335Z"
       },
-      "durationMs": 280,
-      "createdAt": "2026-12-04T07:05:36.802Z"
+      "durationMs": 140,
+      "createdAt": "2026-12-04T07:38:18.352Z"
     },
     {
-      "id": "4d546e8a-03a9-4e6f-9ae7-528d6df7c8ee",
-      "runId": "94f5b4cf-2ec5-4789-a922-9d938d3131b7",
+      "id": "bce0bfcd-3de7-4223-a9fb-0e6f417eba23",
+      "runId": "191ace6a-30c8-4fb5-ac62-b344b9dfa07b",
       "tool": "get_plugin_details",
       "arguments": {
         "id": "5610daac-68f5-434d-889f-2c4396f35cd7"
@@ -268,12 +268,12 @@
         "packageName": "dsh-math-calculator",
         "lastSyncedAt": "2026-12-04T06:42:54.299Z"
       },
-      "durationMs": 236,
-      "createdAt": "2026-12-04T07:05:37.098Z"
+      "durationMs": 147,
+      "createdAt": "2026-12-04T07:38:18.529Z"
     },
     {
-      "id": "1e7371a7-17d2-453c-87da-0c35da1a5c31",
-      "runId": "94f5b4cf-2ec5-4789-a922-9d938d3131b7",
+      "id": "81b944f1-3964-476c-b967-d31715b7f06c",
+      "runId": "191ace6a-30c8-4fb5-ac62-b344b9dfa07b",
       "tool": "compare_plugins",
       "arguments": {
         "ids": [
@@ -320,7 +320,7 @@
           ],
           "description": "Deterministic math tool for DSH agents: hand-written parser (no eval), 50-expression batches, matrices, numeric calculus and an exact-decimal mode for money math.",
           "packageName": "@qqiqiq/dsh-calculator",
-          "lastSyncedAt": "2026-12-04T06:42:56.396Z"
+          "lastSyncedAt": "2026-12-04T07:34:07.335Z"
         },
         {
           "id": "5610daac-68f5-434d-889f-2c4396f35cd7",
@@ -408,8 +408,8 @@
           "lastSyncedAt": "2026-12-04T06:42:54.299Z"
         }
       ],
-      "durationMs": 584,
-      "createdAt": "2026-12-04T07:05:43.491Z"
+      "durationMs": 332,
+      "createdAt": "2026-12-04T07:38:23.142Z"
     }
   ]
 }

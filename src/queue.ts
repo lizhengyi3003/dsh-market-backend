@@ -4,7 +4,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import {PgBoss} from 'pg-boss';
-import {config} from './config.js';
+import {config, safeError} from './config.js';
 
 @Injectable()
 export class Queue implements OnModuleInit, OnModuleDestroy {
@@ -15,8 +15,8 @@ export class Queue implements OnModuleInit, OnModuleDestroy {
   });
 
   async onModuleInit(): Promise<void> {
-    this.boss.on('error', () =>
-      console.error('Background queue connection error.'),
+    this.boss.on('error', error =>
+      console.error('Background queue:', safeError(error)),
     );
     await this.boss.start();
     for (const name of ['sync', 'cache', 'agent']) {
