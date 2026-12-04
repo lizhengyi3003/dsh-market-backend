@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up the DSH Market PostgreSQL database
+After=docker.service
+Requires=docker.service
+[Service]
+Type=oneshot
+ExecStart=/opt/dsh-market/backup.sh
+UMask=0077

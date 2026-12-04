@@ -1,0 +1,77 @@
+name: dsh-market
+x-service: &service
+  restart: unless-stopped
+  init: true
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: '3'}
+  security_opt: [no-new-privileges:true]
+services:
+  postgres:
+    <<: *service
+    image: postgres:17-alpine
+    env_file: .env
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U dsh_market -d dsh_market]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+  migrate:
+    image: ${BACKEND_IMAGE:-ghcr.io/lizhengyi3003/dsh-market-backend:main}
+    env_file: .env
+    command: [node, node_modules/prisma/build/index.js, migrate, deploy]
+    depends_on:
+      postgres: {condition: service_healthy}
+    profiles: [maintenance]
+  api:
+    <<: *service
+    image: ${BACKEND_IMAGE:-ghcr.io/lizhengyi3003/dsh-market-backend:main}
+    env_file: .env
+    volumes: [app_data:/app/data]
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:4311/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+    mem_limit: 384m
+  worker:
+    <<: *service
+    image: ${BACKEND_IMAGE:-ghcr.io/lizhengyi3003/dsh-market-backend:main}
+    env_file: .env
+    command: [node, dist/src/worker.js]
+    volumes: [app_data:/app/data]
+    depends_on:
+      api: {condition: service_healthy}
+    mem_limit: 768m
+  web:
+    <<: *service
+    image: ${FRONTEND_IMAGE:-ghcr.io/lizhengyi3003/dsh-market-frontend:main}
+    depends_on:
+      api: {condition: service_healthy}
+    ports: ['127.0.0.1:4310:8080']
+    mem_limit: 96m
+  tunnel:
+    <<: *service
+    image: cloudflare/cloudflared:2026.11.1
+    command:
+      [tunnel, --no-autoupdate, run, --token-file, /run/secrets/tunnel_token]
+    secrets: [tunnel_token]
+    depends_on:
+      web: {condition: service_healthy}
+    mem_limit: 128m
+secrets:
+  tunnel_token:
+    file: ./tunnel-token
+volumes:
+  postgres_data:
+  app_data:
