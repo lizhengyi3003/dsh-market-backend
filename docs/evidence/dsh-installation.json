@@ -1,6 +1,6 @@
 {
   "dshVersion": "0.2.2-rc.5",
-  "indexUrl": "http://127.0.0.1:4311/marketplace.json",
+  "indexUrl": "https://dsh-market.feichuan.ltd/marketplace.json",
   "indexRecognized": true,
   "indexTitle": {
     "en": "Feichuan DSH Market",

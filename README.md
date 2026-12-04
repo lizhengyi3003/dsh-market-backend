@@ -74,7 +74,7 @@ API 默认端口 4311；前端开发端口 4300。`PUBLIC_URL` 必须等于浏�
       - https://dsh-market.feichuan.ltd/marketplace.json
 ```
 
-真实验收插件为 `@qqiqiq/dsh-calculator@1.2.0`，安装和加载隔离在专用 `DSH_HOME`，不修改已有工作配置。安装、索引识别及工具注册证据见 `docs/evidence/dsh-installation.json`（完成后生成）。索引必须直接返回 200 JSON，不能重定向或要求登录。
+真实验收插件为 `@qqiqiq/dsh-calculator@1.2.0`，安装和加载隔离在专用 `DSH_HOME`。公开索引识别、安装版本及 `calculate` 工具注册见 [DSH 验收记录](docs/evidence/dsh-installation.json)。索引必须直接返回 200 JSON，不能重定向或要求登录。
 
 ## 验证
 
