@@ -65,7 +65,7 @@ describe('Agent session isolation', () => {
 
   it('routes command-like input as text and limits authenticated bridge calls to catalog tools', async () => {
     harness.run.mockImplementationOnce(async (input: string) => {
-      expect(input).toBe('用户的目录查询："/compact"');
+      expect(input).toBe('用户的问题："/compact"');
       expect(harness.env).not.toHaveProperty('DATABASE_URL');
       const call = (name: string, token: string) =>
         fetch(harness.env.MARKET_TOOL_URL!, {

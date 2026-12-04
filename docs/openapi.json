@@ -327,8 +327,7 @@
                 "properties": {
                   "prompt": {
                     "type": "string",
-                    "minLength": 2,
-                    "maxLength": 1200
+                    "minLength": 1
                   }
                 }
               }

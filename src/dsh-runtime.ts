@@ -109,7 +109,7 @@ export async function runNativeAgent(
     const result = await Promise.race([
       // The SDK routes a leading slash to native commands. Send ordinary text
       // with a fixed prefix and encode the caller's text as a single value.
-      harness.run(`用户的目录查询：${JSON.stringify(prompt)}`, {
+      harness.run(`用户的问题：${JSON.stringify(prompt)}`, {
         onNotification(notification) {
           const event = notification.params.event as
             {type?: string} | undefined;
@@ -118,7 +118,7 @@ export async function runNativeAgent(
             event?.type === 'assistant/message' &&
             ++modelTurns >= maxModelTurns
           ) {
-            throw new Error('本次目录查询达到模型轮次上限，请缩小查询范围。');
+            throw new Error('本次回答达到工具推理轮次上限，请简化问题后重试。');
           }
         },
       }),
@@ -143,7 +143,7 @@ export async function runNativeAgent(
       throw new Error('模型未完成查询，请稍后重试。');
     }
     if (!result.finalResponse.trim() || result.finalResponse.includes(token))
-      throw new Error('模型未返回可展示的目录结果。');
+      throw new Error('模型未返回可展示的回答。');
     return result.finalResponse;
   } finally {
     clearTimeout(timeout);

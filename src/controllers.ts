@@ -216,7 +216,7 @@ export class AgentController {
     schema: {
       type: 'object',
       required: ['prompt'],
-      properties: {prompt: {type: 'string', minLength: 2, maxLength: 1200}},
+      properties: {prompt: {type: 'string', minLength: 1}},
     },
   })
   create(@Body() body: unknown, @Req() request: FastifyRequest) {
@@ -318,7 +318,7 @@ export class PublicController {
     return {
       agentEnabled: Boolean(config.AGENT_API_KEY),
       agentModel: config.AGENT_MODEL,
-      agentDailyLimit: config.AGENT_DAILY_LIMIT,
+      agentDailyLimit: null,
       dshVersion: '0.2.2-rc.5',
       indexUrl: `${config.PUBLIC_URL}/marketplace.json`,
       sourceUrl: 'https://github.com/lizhengyi3003/dsh-market-backend',

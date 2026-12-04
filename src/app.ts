@@ -114,6 +114,9 @@ export async function createApp(logging = true) {
     max: 150,
     timeWindow: '1 minute',
     keyGenerator: request => request.ip,
+    allowList: request =>
+      request.method === 'GET' ||
+      request.routeOptions.url === '/api/v1/agent/runs',
   });
   app.useGlobalFilters(new ErrorFilter());
   app.enableShutdownHooks();

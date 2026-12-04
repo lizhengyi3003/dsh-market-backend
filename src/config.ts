@@ -21,8 +21,6 @@ const schema = z.object({
   AGENT_MODEL: z.string().default('gpt-6.1-sol'),
   AGENT_API_KEY: z.string().default(''),
   AGENT_TRANSPORT: z.enum(['dsh', 'responses']).default('dsh'),
-  AGENT_DAILY_LIMIT: z.coerce.number().int().min(0).default(40),
-  AGENT_HOURLY_IP_LIMIT: z.coerce.number().int().min(0).default(5),
   CACHE_MAX_BYTES: z.coerce.number().int().positive().default(1073741824),
   UPSTREAM_TIMEOUT_MS: z.coerce.number().int().min(100).default(15000),
 });
