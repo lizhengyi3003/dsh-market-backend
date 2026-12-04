@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
-  "engines": {"node": ">=24.9.0 <25"},
+  "engines": {
+    "node": ">=24.9.0 <25"
+  },
   "packageManager": "pnpm@12.15.0",
   "scripts": {
     "dev": "tsx watch src/main.ts",
@@ -24,11 +26,14 @@
     "openapi": "tsx scripts/openapi.ts"
   },
   "dependencies": {
+    "@deepseek-ai/dsh": "0.2.2-rc.5",
     "@deepseek-ai/dsh-plugin-market-index": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-sdk-client": "0.2.2-rc.5",
     "@fastify/cookie": "^11.0.2",
     "@fastify/cors": "^11.1.0",
     "@fastify/helmet": "^13.0.2",
     "@fastify/rate-limit": "^10.3.0",
+    "@fastify/static": "^10.1.12",
     "@nestjs/common": "11.2.12",
     "@nestjs/core": "11.2.12",
     "@nestjs/platform-fastify": "11.2.12",

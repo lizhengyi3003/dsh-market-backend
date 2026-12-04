@@ -4,5 +4,11 @@ allowBuilds:
   prisma: true
   esbuild: true
   '@scarf/scarf': false
+  '@deepseek-ai/dsh-subprocess-local': true
+  koffi: false
+  node-pty: false
+  protobufjs: false
+overrides:
+  '@opentelemetry/api': 1.9.0
 minimumReleaseAgeExclude:
   - pg-boss@12.41.0

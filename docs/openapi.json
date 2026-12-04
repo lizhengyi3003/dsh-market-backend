@@ -1,0 +1,461 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/plugins": {
+      "get": {
+        "operationId": "CatalogController_list",
+        "parameters": [
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": ["name", "synced", "relevance"],
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "source_id",
+            "required": false,
+            "in": "query",
+            "schema": {}
+          },
+          {
+            "name": "tag",
+            "required": false,
+            "in": "query",
+            "schema": {}
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Query the persistent local catalog",
+        "tags": ["Catalog"]
+      }
+    },
+    "/api/v1/plugins/{id}": {
+      "get": {
+        "operationId": "CatalogController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Catalog"]
+      }
+    },
+    "/api/v1/plugins/{id}/versions": {
+      "get": {
+        "operationId": "CatalogController_versions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Catalog"]
+      }
+    },
+    "/api/v1/tags": {
+      "get": {
+        "operationId": "CatalogController_tags",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Catalog"]
+      }
+    },
+    "/api/v1/sources": {
+      "get": {
+        "operationId": "CatalogController_sources",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Catalog"]
+      },
+      "post": {
+        "operationId": "AdminController_source",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/stats": {
+      "get": {
+        "operationId": "CatalogController_stats",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Catalog"]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "AdminController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["password"],
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "operationId": "AdminController_session",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "AdminController_logout",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/sync": {
+      "post": {
+        "operationId": "AdminController_trigger",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["source_id"],
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": ["full", "incremental"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/sync/status": {
+      "get": {
+        "operationId": "AdminController_status",
+        "parameters": [
+          {
+            "name": "task_id",
+            "required": false,
+            "in": "query",
+            "schema": {}
+          },
+          {
+            "name": "source_id",
+            "required": false,
+            "in": "query",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/sync/{id}/resume": {
+      "post": {
+        "operationId": "AdminController_resume",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/cache": {
+      "get": {
+        "operationId": "AdminController_listCache",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/cache/jobs": {
+      "post": {
+        "operationId": "AdminController_cacheJob",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["version_id"],
+                "properties": {
+                  "version_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/cache/{id}": {
+      "delete": {
+        "operationId": "AdminController_removeCache",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/agent/runs": {
+      "post": {
+        "operationId": "AgentController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["prompt"],
+                "properties": {
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 1200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Agent"]
+      }
+    },
+    "/api/v1/agent/runs/{id}": {
+      "get": {
+        "operationId": "AgentController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Agent"]
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "PublicController_health",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["DSH integration"]
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "PublicController_ready",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["DSH integration"]
+      }
+    },
+    "/marketplace.json": {
+      "get": {
+        "operationId": "PublicController_marketplace",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["DSH integration"]
+      }
+    },
+    "/npm/tarballs/{filename}": {
+      "get": {
+        "operationId": "PublicController_tarball",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["DSH integration"]
+      }
+    },
+    "/npm/{name}": {
+      "get": {
+        "operationId": "PublicController_metadata",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["DSH integration"]
+      }
+    },
+    "/npm/{scope}/{name}": {
+      "get": {
+        "operationId": "PublicController_scopedMetadata",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["DSH integration"]
+      }
+    },
+    "/api/v1/config": {
+      "get": {
+        "operationId": "PublicController_runtime",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["DSH integration"]
+      }
+    }
+  },
+  "info": {
+    "title": "DSH Market API",
+    "description": "Persistent local plugin catalog, recoverable synchronization, verified artifact cache and read-only Agent tools. Public queries need no login; mutations require an HttpOnly administrator session.",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "dsh_admin"
+      }
+    },
+    "schemas": {}
+  }
+}

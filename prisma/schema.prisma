@@ -1,0 +1,184 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Source {
+  id               String           @id @default(uuid())
+  name             String
+  url              String
+  kind             String           @default("index")
+  enabled          Boolean          @default(true)
+  priority         Int              @default(100)
+  maxEntries       Int              @default(300)
+  etag             String?
+  lastModified     String?
+  lastSuccessfulAt DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  plugins          Plugin[]
+  syncs            SyncRecord[]
+  snapshots        SourceSnapshot[]
+}
+
+model Plugin {
+  id           String          @id @default(uuid())
+  sourceId     String
+  upstreamId   String
+  packageName  String
+  title        String
+  description  String          @default("")
+  author       String?
+  homepage     String?
+  repository   Json?
+  tags         String[]
+  category     String?
+  contentHash  String
+  active       Boolean         @default(true)
+  lastSyncedAt DateTime
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  source       Source          @relation(fields: [sourceId], references: [id])
+  versions     PluginVersion[]
+
+  @@unique([sourceId, upstreamId])
+  @@index([packageName])
+  @@index([active, title, id])
+  @@index([lastSyncedAt, id])
+  @@index([tags], type: Gin)
+}
+
+model PluginVersion {
+  id            String          @id @default(uuid())
+  pluginId      String
+  version       String
+  publishedAt   DateTime
+  installSource Json
+  dshEngine     String?
+  integrity     String?
+  tarballUrl    String?
+  active        Boolean         @default(true)
+  plugin        Plugin          @relation(fields: [pluginId], references: [id], onDelete: Cascade)
+  artifact      CachedArtifact?
+
+  @@unique([pluginId, version])
+  @@index([pluginId, publishedAt])
+}
+
+model SyncRecord {
+  id            String          @id @default(uuid())
+  sourceId      String
+  status        String          @default("queued")
+  mode          String          @default("incremental")
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  heartbeatAt   DateTime?
+  processed     Int             @default(0)
+  total         Int             @default(0)
+  added         Int             @default(0)
+  updated       Int             @default(0)
+  unchanged     Int             @default(0)
+  removed       Int             @default(0)
+  requestCount  Int             @default(0)
+  receivedBytes Int             @default(0)
+  retries       Int             @default(0)
+  error         String?
+  snapshotId    String?
+  cursor        Int             @default(0)
+  createdAt     DateTime        @default(now())
+  source        Source          @relation(fields: [sourceId], references: [id])
+  snapshot      SourceSnapshot? @relation(fields: [snapshotId], references: [id])
+  staged        StagedPlugin[]
+
+  @@index([sourceId, createdAt])
+  @@index([status, heartbeatAt])
+}
+
+model SourceSnapshot {
+  id          String       @id @default(uuid())
+  sourceId    String
+  sha256      String
+  byteSize    Int
+  storagePath String
+  originUrl   String
+  fetchedAt   DateTime     @default(now())
+  parser      String       @default("dsh-format-1/0.2.2-rc.5")
+  source      Source       @relation(fields: [sourceId], references: [id])
+  syncs       SyncRecord[]
+
+  @@index([sourceId, fetchedAt])
+}
+
+model StagedPlugin {
+  id         String     @id @default(uuid())
+  syncId     String
+  upstreamId String
+  payload    Json
+  sync       SyncRecord @relation(fields: [syncId], references: [id], onDelete: Cascade)
+
+  @@unique([syncId, upstreamId])
+}
+
+model CachedArtifact {
+  id             String        @id @default(uuid())
+  versionId      String        @unique
+  status         String        @default("queued")
+  expectedHash   String?
+  actualHash     String?
+  upstreamUrl    String?
+  etag           String?
+  downloaded     BigInt        @default(0)
+  size           BigInt        @default(0)
+  hits           Int           @default(0)
+  resumeCount    Int           @default(0)
+  fallbackCount  Int           @default(0)
+  lastAccessedAt DateTime      @default(now())
+  heartbeatAt    DateTime?
+  error          String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  version        PluginVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+}
+
+model AgentRun {
+  id         String          @id @default(uuid())
+  ipHash     String
+  prompt     String
+  status     String          @default("queued")
+  model      String
+  answer     String?
+  error      String?
+  createdAt  DateTime        @default(now())
+  finishedAt DateTime?
+  calls      AgentToolCall[]
+
+  @@index([ipHash, createdAt])
+}
+
+model AgentToolCall {
+  id         String   @id @default(uuid())
+  runId      String
+  tool       String
+  arguments  Json
+  result     Json
+  durationMs Int
+  createdAt  DateTime @default(now())
+  run        AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+}
+
+model AdminSession {
+  tokenHash String   @id
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  action    String
+  target    String?
+  createdAt DateTime @default(now())
+}

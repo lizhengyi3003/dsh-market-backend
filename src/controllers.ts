@@ -1,0 +1,327 @@
+import {createReadStream} from 'node:fs';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
+import {
+  ApiBody,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
+import type {FastifyReply, FastifyRequest} from 'fastify';
+import {z} from 'zod';
+import {AgentService} from './agent.js';
+import {Auth} from './auth.js';
+import {CacheService} from './cache.js';
+import {Catalog} from './catalog.js';
+import {Database} from './database.js';
+import {IndexService} from './index-service.js';
+import {SyncService} from './sync.js';
+import {config} from './config.js';
+import {validateUpstream} from './http.js';
+
+@ApiTags('Catalog')
+@Controller('api/v1')
+export class CatalogController {
+  constructor(@Inject(Catalog) private readonly catalog: Catalog) {}
+
+  @Get('plugins')
+  @ApiOperation({summary: 'Query the persistent local catalog'})
+  @ApiQuery({name: 'keyword', required: false})
+  @ApiQuery({name: 'tag', required: false})
+  @ApiQuery({name: 'source_id', required: false})
+  @ApiQuery({name: 'page', required: false, type: Number})
+  @ApiQuery({name: 'page_size', required: false, type: Number})
+  @ApiQuery({
+    name: 'sort',
+    required: false,
+    enum: ['name', 'synced', 'relevance'],
+  })
+  list(@Query() query: unknown) {
+    return this.catalog.list(query);
+  }
+
+  @Get('plugins/:id')
+  @ApiParam({name: 'id', format: 'uuid'})
+  detail(@Param('id') id: string) {
+    return this.catalog.detail(id);
+  }
+
+  @Get('plugins/:id/versions')
+  async versions(@Param('id') id: string) {
+    return {items: (await this.catalog.detail(id)).versions};
+  }
+
+  @Get('tags')
+  tags() {
+    return this.catalog.tags();
+  }
+
+  @Get('sources')
+  sources() {
+    return this.catalog.sources();
+  }
+
+  @Get('stats')
+  stats() {
+    return this.catalog.stats();
+  }
+}
+
+@ApiTags('Administration')
+@Controller('api/v1')
+export class AdminController {
+  constructor(
+    @Inject(Auth) private readonly auth: Auth,
+    @Inject(SyncService) private readonly sync: SyncService,
+    @Inject(Database) private readonly db: Database,
+    @Inject(CacheService) private readonly cache: CacheService,
+  ) {}
+
+  @Post('auth/login')
+  @HttpCode(200)
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['password'],
+      properties: {password: {type: 'string', format: 'password'}},
+    },
+  })
+  login(
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+    @Res({passthrough: true}) reply: FastifyReply,
+  ) {
+    this.auth.checkOrigin(request);
+    return this.auth.login(
+      z.object({password: z.string().max(300)}).parse(body).password,
+      reply,
+    );
+  }
+
+  @Get('auth/session')
+  async session(@Req() request: FastifyRequest) {
+    await this.auth.require(request);
+    return {authenticated: true};
+  }
+
+  @Post('auth/logout')
+  @HttpCode(200)
+  logout(
+    @Req() request: FastifyRequest,
+    @Res({passthrough: true}) reply: FastifyReply,
+  ) {
+    this.auth.checkOrigin(request);
+    return this.auth.logout(request, reply);
+  }
+
+  @Post('sync')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['source_id'],
+      properties: {
+        source_id: {type: 'string', format: 'uuid'},
+        mode: {type: 'string', enum: ['full', 'incremental']},
+      },
+    },
+  })
+  async trigger(@Body() body: unknown, @Req() request: FastifyRequest) {
+    await this.auth.require(request);
+    return this.sync.trigger(body);
+  }
+
+  @Get('sync/status')
+  @ApiQuery({name: 'source_id', required: false})
+  @ApiQuery({name: 'task_id', required: false})
+  status(@Query() query: unknown) {
+    return this.sync.status(query);
+  }
+
+  @Post('sync/:id/resume')
+  async resume(@Param('id') id: string, @Req() request: FastifyRequest) {
+    await this.auth.require(request);
+    return this.sync.resume(id);
+  }
+
+  @Post('sources')
+  async source(@Body() body: unknown, @Req() request: FastifyRequest) {
+    await this.auth.require(request);
+    const input = z
+      .object({
+        name: z.string().trim().min(2).max(100),
+        url: z.url(),
+        kind: z.enum(['index', 'npm']),
+        maxEntries: z.number().int().min(1).max(3000).default(300),
+        priority: z.number().int().min(1).max(1000).default(100),
+      })
+      .parse(body);
+    await validateUpstream(input.url);
+    const row = await this.db.source.create({data: input});
+    await this.db.auditLog.create({
+      data: {action: 'source.create', target: row.id},
+    });
+    return row;
+  }
+
+  @Get('cache')
+  listCache() {
+    return this.cache.list();
+  }
+
+  @Post('cache/jobs')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['version_id'],
+      properties: {version_id: {type: 'string', format: 'uuid'}},
+    },
+  })
+  async cacheJob(@Body() body: unknown, @Req() request: FastifyRequest) {
+    await this.auth.require(request);
+    return this.cache.request(
+      z.object({version_id: z.uuid()}).parse(body).version_id,
+    );
+  }
+
+  @Delete('cache/:id')
+  async removeCache(@Param('id') id: string, @Req() request: FastifyRequest) {
+    await this.auth.require(request);
+    await this.cache.remove(id);
+    return {removed: true};
+  }
+}
+
+@ApiTags('Agent')
+@Controller('api/v1/agent')
+export class AgentController {
+  constructor(
+    @Inject(AgentService) private readonly agent: AgentService,
+    @Inject(Auth) private readonly auth: Auth,
+  ) {}
+
+  @Post('runs')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['prompt'],
+      properties: {prompt: {type: 'string', minLength: 2, maxLength: 1200}},
+    },
+  })
+  create(@Body() body: unknown, @Req() request: FastifyRequest) {
+    this.auth.checkOrigin(request);
+    return this.agent.create(
+      z.object({prompt: z.string()}).parse(body).prompt,
+      request.ip,
+    );
+  }
+
+  @Get('runs/:id')
+  get(@Param('id') id: string) {
+    return this.agent.get(id);
+  }
+}
+
+@ApiTags('DSH integration')
+@Controller()
+export class PublicController {
+  constructor(
+    @Inject(IndexService) private readonly index: IndexService,
+    @Inject(Database) private readonly db: Database,
+    @Inject(CacheService) private readonly cache: CacheService,
+  ) {}
+
+  @Get('healthz')
+  health() {
+    return {status: 'ok', service: 'dsh-market', version: '1.0.0'};
+  }
+
+  @Get('readyz')
+  async ready() {
+    await this.db.$queryRaw`SELECT 1`;
+    return {status: 'ready'};
+  }
+
+  @Get('marketplace.json')
+  async marketplace(
+    @Query('mirror') mirror: string | undefined,
+    @Req() request: FastifyRequest,
+    @Res({passthrough: true}) reply: FastifyReply,
+  ) {
+    const result = await this.index.generate(mirror === '1');
+    reply
+      .header('Cache-Control', 'public, max-age=60')
+      .header('Access-Control-Allow-Origin', '*')
+      .header('ETag', result.etag);
+    if (request.headers['if-none-match'] === result.etag) {
+      reply.code(304);
+      return;
+    }
+    return result.index;
+  }
+
+  @Get('npm/tarballs/:filename')
+  async tarball(
+    @Param('filename') filename: string,
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    const file = await this.cache.file(filename.replace(/\.tgz$/, ''));
+    const range = request.headers.range;
+    reply
+      .header('Content-Type', 'application/octet-stream')
+      .header('Accept-Ranges', 'bytes')
+      .header('Cache-Control', 'public, max-age=31536000, immutable');
+    if (range) {
+      const match = /^bytes=(\d+)-(\d*)$/.exec(range);
+      const start = Number(match?.[1]);
+      const end = match?.[2] ? Number(match[2]) : file.size - 1;
+      if (!match || start > end || start >= file.size || end >= file.size)
+        return reply
+          .code(416)
+          .header('Content-Range', `bytes */${file.size}`)
+          .send();
+      return reply
+        .code(206)
+        .header('Content-Range', `bytes ${start}-${end}/${file.size}`)
+        .header('Content-Length', end - start + 1)
+        .send(createReadStream(file.path, {start, end}));
+    }
+    return reply
+      .header('Content-Length', file.size)
+      .send(createReadStream(file.path));
+  }
+
+  @Get('npm/:name')
+  metadata(@Param('name') name: string) {
+    return this.cache.registryMetadata(name);
+  }
+
+  @Get('npm/:scope/:name')
+  scopedMetadata(@Param('scope') scope: string, @Param('name') name: string) {
+    return this.cache.registryMetadata(`${scope}/${name}`);
+  }
+
+  @Get('api/v1/config')
+  runtime() {
+    return {
+      agentEnabled: Boolean(config.AGENT_API_KEY),
+      agentModel: config.AGENT_MODEL,
+      agentDailyLimit: config.AGENT_DAILY_LIMIT,
+      dshVersion: '0.2.2-rc.5',
+      indexUrl: `${config.PUBLIC_URL}/marketplace.json`,
+      sourceUrl: 'https://github.com/lizhengyi3003/dsh-market-backend',
+    };
+  }
+}
