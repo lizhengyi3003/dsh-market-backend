@@ -1,6 +1,6 @@
 import {Readable} from 'node:stream';
 import type {IncomingMessage, ServerResponse} from 'node:http';
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
   forwardModelRequest,
   ModelObserver,
@@ -9,7 +9,14 @@ import {
 import {agentOptionsSchema} from '../../src/agent-options.js';
 import {config} from '../../src/config.js';
 
-afterEach(() => vi.unstubAllGlobals());
+const originalKey = config.AGENT_API_KEY;
+beforeEach(() => {
+  config.AGENT_API_KEY = 'unit-test-only-gateway-key';
+});
+afterEach(() => {
+  config.AGENT_API_KEY = originalKey;
+  vi.unstubAllGlobals();
+});
 
 const output = {
   service_tier: 'default',
