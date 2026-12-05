@@ -757,7 +757,7 @@
             "description": ""
           }
         },
-        "summary": "Get email login availability and administrator MFA state",
+        "summary": "Get email and human-verification service availability",
         "tags": ["Identity"]
       }
     },

@@ -2,7 +2,7 @@
 
 ## 配置
 
-在 Linux 服务器创建 `/opt/dsh-market`，放置 `deploy/compose.yaml` 为 `compose.yaml`，将 `.env.example` 复制为权限 600 的 `.env`。填写强随机密码、PUBLIC_URL、真实模型配置和数据库 URL。PostgreSQL 服务主机名为 postgres，API 内部端口 4311。配置 `POSTGRES_USER=dsh_market`、`POSTGRES_DB=dsh_market`、`POSTGRES_PASSWORD`，并使 DATABASE_URL 匹配。
+在 Linux 服务器创建 `/opt/dsh-market`，放置 `deploy/compose.yaml` 为 `compose.yaml`，将 `.env.example` 复制为权限 600 的 `.env`。填写 PostgreSQL、会话密钥、PUBLIC_URL 和模型配置。PostgreSQL 服务主机名为 postgres，API 内部端口 4311。配置 `POSTGRES_USER=dsh_market`、`POSTGRES_DB=dsh_market`、`POSTGRES_PASSWORD`，并使 DATABASE_URL 匹配。
 
 账户注册、重置密码和管理员邮箱验证码都需要 Go 通用验证码服务。生产 `.env` 设置 `CAPTCHA_ENABLED=true`、`CAPTCHA_SERVICE_URL=http://dsh-common-captcha-client:8080`。首次部署前运行 `deploy/ensure-captcha-network.sh`，它建立独立 bridge 网络并将现有 Go 验证码容器以别名 `dsh-common-captcha-client` 接入；该别名只属于验证码容器，API 不能重复声明。网络不发布主机端口，现有验证码容器的名称和其他应用连接保持可用。用户注册使用邮箱验证码设置密码，后续登录使用邮箱与密码；遗留账户可通过邮箱验证码设置密码。验证码证明绑定来源 IP、短时有效且一次一用。
 
@@ -26,7 +26,14 @@ docker compose run --rm api node dist/scripts/seed.js
 docker compose up -d --wait api worker web tunnel
 ```
 
-以上镜像变量写入 `.env`，或明确 export 后执行。数据库和应用文件使用独立命名卷。首次目录为空，管理员从 HTTPS 页面同步真实来源。检查 `/healthz`、`/readyz`、`/api/v1/plugins` 和直接返回 JSON 的 `/marketplace.json`。
+以上镜像变量写入 `.env`，或明确 export 后执行。数据库和应用文件使用独立命名卷。部署并验证后，在可信服务器终端创建首位管理员：
+
+```sh
+cd /opt/dsh-market
+docker compose exec -it api node dist/src/provision-admin.js ADMIN_EMAIL
+```
+
+命令仅在数据库尚无管理员时成功，可创建新账号或将同邮箱的普通账号提升为管理员。密码通过交互终端输入，不进入命令参数、环境变量或日志。成功后使用该邮箱、密码和邮箱验证码登录 `/admin/login`；网站不提供公开管理员注册或提权入口。管理员在 HTTPS 管理后台同步真实来源。检查 `/healthz`、`/readyz`、`/api/v1/plugins` 和直接返回 JSON 的 `/marketplace.json`。
 
 ## 更新和回退
 

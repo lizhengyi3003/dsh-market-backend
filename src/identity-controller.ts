@@ -58,7 +58,7 @@ export class IdentityController {
 
   @Get('auth/options')
   @ApiOperation({
-    summary: 'Get email login availability and administrator MFA state',
+    summary: 'Get email and human-verification service availability',
   })
   options() {
     return this.identity.options();

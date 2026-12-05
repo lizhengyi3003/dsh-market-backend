@@ -16,6 +16,7 @@
     "worker": "node dist/src/worker.js",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx scripts/seed.ts",
+    "admin:provision": "node dist/src/provision-admin.js",
     "lint": "eslint src scripts test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

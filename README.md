@@ -17,7 +17,7 @@
 ```sh
 pnpm install --frozen-lockfile
 cp .env.example .env
-# 填写自己的数据库 URL、至少 20 字符的管理员密码和至少 32 字符的会话秘密。
+# 填写自己的数据库 URL 和至少 32 字符的会话秘密。
 pnpm db:migrate
 pnpm db:seed
 pnpm build
@@ -55,7 +55,7 @@ API 默认端口 4311；前端开发端口 4300。`PUBLIC_URL` 必须等于浏�
 
 `GET /api/v1/plugins/:id` 返回明确筛选的公开版本与来源，不包含上游请求游标、缓存错误、上游 tarball URL 或内部存储路径。`/versions` 单独查询版本。`GET /api/v1/tags`、`/sources`、`/stats` 提供筛选数据与公开概况。公开来源仅返回已启用来源的名称、地址、类型、插件数量和最近更新时间；公开统计不含缓存容量与命中记录。
 
-管理会话通过 `POST /api/v1/auth/login` 创建 HttpOnly Cookie，绑定到具体用户账号，并要求账号密码与邮箱验证码。首次安装期间，部署引导密码只用于创建一次性初始化会话；设置首位管理员后该会话失效。后台 API 统一位于 `/api/v1/admin/*`：`GET|POST /admin/sources`、`GET /admin/sync/status`、`POST /admin/sync`、`POST /admin/sync/:id/resume`、`GET /admin/cache`、`GET /admin/cache/versions?keyword=...`、`POST /admin/cache/jobs`、`DELETE /admin/cache/:id`、`GET /admin/users` 与 `GET /admin/audit`。旧版无前缀任务和缓存路径仍执行同一权限校验，以兼容滚动发布。
+管理会话通过 `POST /api/v1/auth/login` 创建 HttpOnly Cookie，绑定到具体用户账号，并要求账号密码与邮箱验证码。首位管理员只能通过服务器端的一次性初始化命令创建；网站不提供公开初始化或自助提权入口。后台 API 统一位于 `/api/v1/admin/*`：`GET|POST /admin/sources`、`GET /admin/sync/status`、`POST /admin/sync`、`POST /admin/sync/:id/resume`、`GET /admin/cache`、`GET /admin/cache/versions?keyword=...`、`POST /admin/cache/jobs`、`DELETE /admin/cache/:id`、`GET /admin/users` 与 `GET /admin/audit`。旧版无前缀任务和缓存路径仍执行同一权限校验，以兼容滚动发布。
 
 权限名集中定义为 `sources.read/manage`、`sync.read/run`、`cache.read/manage`、`users.manage` 和 `audit.read`。管理员拥有全部权限；运营人员可读写同步与缓存；只读审计员可以查看来源、任务、缓存及审计记录。后端每次请求重新验证账号角色和所需权限，前端隐藏入口不作为授权。管理会话角色或密码变更后会撤销。
 
@@ -88,7 +88,7 @@ API 默认端口 4311；前端开发端口 4300。`PUBLIC_URL` 必须等于浏�
 
 `/account` 注册使用邮箱验证码并要求设置至少 12 位密码；常规登录只使用邮箱与密码。遗留的无密码账户可以用邮箱验证码设置新密码，密码重置会注销该账户的现有会话。所有用户/管理员邮件验证码发送前都必须通过位于独立内部 Docker 网络的 Go 通用滑块验证码；答案只在服务端验证，证明绑定 IP、5 分钟有效且一次一用。密码使用带随机盐的 scrypt，登录失败按邮箱与来源 IP 计数并暂时锁定。生产环境的 `go-captcha-service` 继续由原项目管理，DSH 通过 `dsh-common-captcha-client` 网络别名复用，避免改变其他服务的容器名和配置。
 
-首次设置访问 `/admin/login`，用部署引导密码进入只允许分配首位管理员的临时会话。先在 `/account` 创建并验证自己的邮箱账号，再进入 `/admin/users` 授予该账号管理员角色，临时会话随即撤销。此后使用个人邮箱、账号密码和邮箱验证码登录。角色可分为普通用户、管理员、运营人员和只读审计员；审计记录保存操作者、操作、目标、结果和时间。首次引导没有账号操作者时会明确显示为“首次设置”。管理员引导密码不用于日常登录。
+首位管理员由可信服务器终端运行 `node dist/src/provision-admin.js <邮箱>` 创建。命令只在尚无管理员时执行，密码在交互终端中输入；已存在的同邮箱账号会被提升并更新密码。网站只允许已有权限的账号登录，任何公开请求都不能创建管理员会话或授予管理员角色。管理员登录需要个人邮箱、密码和邮箱验证码。角色可分为普通用户、管理员、运营人员和只读审计员；审计记录保存操作者、操作、目标、结果和时间。
 
 ## 验证
 

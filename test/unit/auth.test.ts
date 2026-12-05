@@ -13,7 +13,6 @@ function fixture(role: 'admin' | 'operator' | 'auditor' | null) {
     : {userId: null, expiresAt: new Date(Date.now() + 60_000), user: null};
   const db = {
     adminSession: {findUnique: vi.fn().mockResolvedValue(session)},
-    user: {count: vi.fn().mockResolvedValue(role ? 1 : 0)},
   } as unknown as Database;
   const auth = new Auth(db);
   const request = {
@@ -28,7 +27,6 @@ describe('administrator permissions', () => {
     const {auth, request} = fixture('operator');
     await expect(auth.require(request, 'sync.run')).resolves.toMatchObject({
       userId: 'user-1',
-      bootstrap: false,
     });
     await expect(auth.require(request, 'users.manage')).rejects.toThrow(
       '当前账户没有执行此操作的权限。',
@@ -43,13 +41,11 @@ describe('administrator permissions', () => {
     await expect(auth.require(request, 'cache.manage')).rejects.toThrow();
   });
 
-  it('allows the bootstrap session to manage roles only before the first administrator exists', async () => {
+  it('rejects an unbound legacy session', async () => {
     const {auth, request} = fixture(null);
-    await expect(auth.require(request, 'users.manage')).resolves.toMatchObject({
-      bootstrap: true,
-      permissions: ['users.manage'],
-    });
-    await expect(auth.require(request, 'sync.read')).rejects.toThrow();
+    await expect(auth.require(request, 'users.manage')).rejects.toThrow(
+      '请先登录管理员账户。',
+    );
   });
 
   it('rejects missing and expired sessions', async () => {
@@ -64,7 +60,6 @@ describe('administrator permissions', () => {
           user: {id: 'user-1', email: 'admin@example.com', role: 'admin'},
         }),
       },
-      user: {count: vi.fn()},
     } as unknown as Database;
     await expect(
       new Auth(expiredDb).require(

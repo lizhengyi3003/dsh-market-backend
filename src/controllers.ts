@@ -147,10 +147,7 @@ export class AdminController {
     const principal = await this.auth.require(request);
     return {
       authenticated: true,
-      bootstrap: principal.bootstrap,
-      user: principal.userId
-        ? {id: principal.userId, email: principal.email}
-        : null,
+      user: {id: principal.userId, email: principal.email},
       permissions: principal.permissions,
     };
   }

@@ -4,7 +4,6 @@ import {
   createHmac,
   randomBytes,
   randomInt,
-  scrypt,
   timingSafeEqual,
 } from 'node:crypto';
 import {
@@ -23,6 +22,7 @@ import {config} from './config.js';
 import {Auth} from './auth.js';
 import {BehaviorCaptchaService} from './captcha.js';
 import {permissionsForRole} from './permissions.js';
+import {hashUserPassword, verifyUserPassword} from './password.js';
 
 const hash = (value: string) =>
   createHash('sha256').update(value).digest('hex');
@@ -35,53 +35,8 @@ export interface CodeInput {
 }
 export type CodePurpose = 'register' | 'reset' | 'admin';
 
-const PASSWORD_N = 16384;
-const PASSWORD_R = 8;
-const PASSWORD_P = 1;
-const PASSWORD_BYTES = 64;
-const PASSWORD_MAXMEM = 64 * 1024 * 1024;
 const LOGIN_ATTEMPT_LIMIT = 10;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
-
-/** Derives a deliberately expensive, unique password verifier with scrypt. */
-function derivePassword(password: string, salt: Buffer): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    scrypt(
-      password,
-      salt,
-      PASSWORD_BYTES,
-      {N: PASSWORD_N, r: PASSWORD_R, p: PASSWORD_P, maxmem: PASSWORD_MAXMEM},
-      (error, key) => (error ? reject(error) : resolve(key)),
-    );
-  });
-}
-
-async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16);
-  const key = await derivePassword(password, salt);
-  return `scrypt$${PASSWORD_N}$${PASSWORD_R}$${PASSWORD_P}$${salt.toString('hex')}$${key.toString('hex')}`;
-}
-
-async function verifyUserPassword(
-  password: string,
-  encoded: string | null,
-): Promise<boolean> {
-  const parts = encoded?.split('$') ?? [];
-  const valid =
-    parts.length === 6 &&
-    parts[0] === 'scrypt' &&
-    parts[1] === String(PASSWORD_N) &&
-    parts[2] === String(PASSWORD_R) &&
-    parts[3] === String(PASSWORD_P) &&
-    /^[a-f0-9]{32}$/.test(parts[4] || '') &&
-    /^[a-f0-9]{128}$/.test(parts[5] || '');
-  const salt = valid ? Buffer.from(parts[4]!, 'hex') : Buffer.alloc(16);
-  const expected = valid
-    ? Buffer.from(parts[5]!, 'hex')
-    : Buffer.alloc(PASSWORD_BYTES);
-  const actual = await derivePassword(password, salt);
-  return valid && timingSafeEqual(actual, expected);
-}
 
 @Injectable()
 export class IdentityService {
@@ -97,10 +52,6 @@ export class IdentityService {
     return {
       emailAvailable: this.email.available(),
       captchaAvailable: config.CAPTCHA_ENABLED,
-      adminEmailRequired:
-        (await this.db.user.count({
-          where: {role: {in: ['admin', 'operator', 'auditor']}},
-        })) > 0,
     };
   }
 
@@ -323,7 +274,7 @@ export class IdentityService {
   async register(input: CodeInput, password: string, reply: FastifyReply) {
     if (await this.db.user.findUnique({where: {email: input.email}}))
       throw new ConflictException('该邮箱已注册，请登录或找回密码。');
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await hashUserPassword(password);
     const user = await this.db.$transaction(async tx => {
       if (!(await this.consumeChallenge(tx, input, 'register'))) return null;
       return tx.user.create({
@@ -432,7 +383,7 @@ export class IdentityService {
   }
 
   async resetPassword(input: CodeInput, password: string) {
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await hashUserPassword(password);
     const user = await this.db.$transaction(async tx => {
       if (!(await this.consumeChallenge(tx, input, 'reset'))) return null;
       const updated = await tx.user.update({
@@ -483,6 +434,23 @@ export class IdentityService {
     return {user: null};
   }
 
+  private async clearLoginAttempts(
+    tx: Prisma.TransactionClient,
+    email: string,
+    ip: string,
+  ) {
+    await tx.authAttempt.deleteMany({
+      where: {
+        keyHash: {
+          in: [
+            digest(`user-login-email:${email}`),
+            digest(`user-login-ip:${ip}`),
+          ],
+        },
+      },
+    });
+  }
+
   async adminLogin(
     email: string | undefined,
     password: string,
@@ -490,19 +458,11 @@ export class IdentityService {
     ip: string,
     reply: FastifyReply,
   ) {
-    if ((await this.db.user.count({where: {role: 'admin'}})) === 0) {
-      this.auth.verifyPassword(password);
-      const bootstrap = await this.db.$transaction(async tx => {
-        if ((await tx.user.count({where: {role: 'admin'}})) > 0) return null;
-        await tx.auditLog.create({data: {action: 'admin.bootstrap.start'}});
-        return this.auth.createSession(tx);
-      });
-      if (!bootstrap)
-        throw new UnauthorizedException(
-          '管理员初始化已完成，请使用管理员账户登录。',
-        );
-      return this.auth.setSessionCookie(reply, bootstrap);
-    }
+    const privilegedUsers = await this.db.user.count({
+      where: {role: {in: ['admin', 'operator', 'auditor']}},
+    });
+    if (privilegedUsers === 0)
+      throw new HttpException('管理员尚未由服务器运维人员初始化。', 503);
     if (!email || !input)
       throw new UnauthorizedException('管理员登录需要邮箱、密码和邮箱验证码。');
     if (!(await this.checkLoginBuckets(email, ip)))
@@ -527,16 +487,7 @@ export class IdentityService {
       )
         return null;
       if (!(await this.consumeChallenge(tx, input, 'admin'))) return null;
-      await tx.authAttempt.deleteMany({
-        where: {
-          keyHash: {
-            in: [
-              digest(`user-login-email:${email}`),
-              digest(`user-login-ip:${ip}`),
-            ],
-          },
-        },
-      });
+      await this.clearLoginAttempts(tx, email, ip);
       await tx.user.update({
         where: {id: user.id},
         data: {lastLoginAt: new Date()},
@@ -589,16 +540,11 @@ export class IdentityService {
         where: {tokenHash: hash(token)},
         include: {user: {select: {role: true}}},
       });
-      const bootstrap =
-        session &&
-        !session.userId &&
-        (await tx.user.count({where: {role: 'admin'}})) === 0;
       if (
         !session ||
         session.expiresAt.getTime() <= Date.now() ||
-        (bootstrap
-          ? role !== 'admin'
-          : session.user?.role !== 'admin' || session.userId !== actorId)
+        session.user?.role !== 'admin' ||
+        session.userId !== actorId
       )
         throw new UnauthorizedException('管理员会话已失效，请重新登录。');
       const user = await tx.user.findUnique({where: {id}});

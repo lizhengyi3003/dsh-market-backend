@@ -10,7 +10,6 @@ const schema = z.object({
   DATABASE_URL: z.string().min(10),
   PUBLIC_URL: z.url().default('http://localhost:4300'),
   DATA_DIR: z.string().default('.data'),
-  ADMIN_PASSWORD: z.string().min(20),
   SESSION_SECRET: z.string().min(32),
   SOURCE_HOSTS: z
     .string()
@@ -44,7 +43,6 @@ export function redactServerSecrets(value: string): string {
   for (const secret of [
     config.AGENT_API_KEY,
     config.SENDPULSE_API_KEY,
-    config.ADMIN_PASSWORD,
     config.SESSION_SECRET,
   ]) {
     if (secret) value = value.replaceAll(secret, '[redacted]');

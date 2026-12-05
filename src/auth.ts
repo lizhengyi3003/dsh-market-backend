@@ -1,4 +1,4 @@
-import {createHash, randomBytes, timingSafeEqual} from 'node:crypto';
+import {createHash, randomBytes} from 'node:crypto';
 import {
   ForbiddenException,
   Inject,
@@ -16,9 +16,8 @@ import {
 } from './permissions.js';
 
 export interface AdminPrincipal {
-  userId: string | null;
-  email: string | null;
-  bootstrap: boolean;
+  userId: string;
+  email: string;
   permissions: readonly AdminPermission[];
 }
 
@@ -38,21 +37,7 @@ export class Auth {
       throw new ForbiddenException('不允许跨站管理操作。');
   }
 
-  verifyPassword(password: string) {
-    if (
-      !timingSafeEqual(
-        Buffer.from(hash(password)),
-        Buffer.from(hash(config.ADMIN_PASSWORD)),
-      )
-    ) {
-      throw new UnauthorizedException('管理员密码不正确。');
-    }
-  }
-
-  async createSession(
-    tx: Prisma.TransactionClient,
-    userId: string | null = null,
-  ) {
+  async createSession(tx: Prisma.TransactionClient, userId: string) {
     const token = randomBytes(32).toString('base64url');
     await tx.adminSession.deleteMany({
       where: {expiresAt: {lt: new Date()}},
@@ -90,28 +75,18 @@ export class Auth {
           include: {user: {select: {id: true, email: true, role: true}}},
         })
       : null;
-    if (!session || session.expiresAt.getTime() <= Date.now())
+    if (
+      !session ||
+      !session.userId ||
+      session.expiresAt.getTime() <= Date.now()
+    )
       throw new UnauthorizedException('请先登录管理员账户。');
-    if (!session.userId) {
-      const firstAdminSetup =
-        (!permission || permission === 'users.manage') &&
-        (await this.db.user.count({where: {role: 'admin'}})) === 0;
-      if (!firstAdminSetup)
-        throw new UnauthorizedException('请使用管理员账户重新登录。');
-      return {
-        userId: null,
-        email: null,
-        bootstrap: true,
-        permissions: ['users.manage'],
-      };
-    }
     const user = session.user;
     if (!user || (permission && !hasPermission(user.role, permission)))
       throw new ForbiddenException('当前账户没有执行此操作的权限。');
     return {
       userId: user.id,
       email: user.email,
-      bootstrap: false,
       permissions: permissionsForRole(user.role),
     };
   }

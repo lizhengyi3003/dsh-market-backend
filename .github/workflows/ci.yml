@@ -27,7 +27,6 @@ jobs:
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://dsh_market:test-password-only@127.0.0.1:5432/dsh_market_test
-      ADMIN_PASSWORD: test-only-password-for-integration
       SESSION_SECRET: test-only-session-secret-32-characters-long
       DATA_DIR: .data-test
     steps:

@@ -14,7 +14,7 @@ import {Auth} from '../../src/auth.js';
 import {IdentityService} from '../../src/identity.js';
 import type {BehaviorCaptchaService} from '../../src/captcha.js';
 import type {EmailService} from '../../src/email.js';
-import {config} from '../../src/config.js';
+import {provisionFirstAdmin} from '../../src/provision-admin.js';
 
 const db = new Database();
 const auth = new Auth(db);
@@ -38,7 +38,7 @@ const reply = () =>
 const hash = (value: string) =>
   createHash('sha256').update(value).digest('hex');
 const adminToken = 'integration-admin-session-token';
-async function adminSession(userId: string | null = null) {
+async function adminSession(userId: string) {
   await db.adminSession.create({
     data: {
       tokenHash: hash(adminToken),
@@ -50,7 +50,7 @@ async function adminSession(userId: string | null = null) {
 async function challenge(
   email = 'user@example.com',
   purpose: 'register' | 'reset' | 'admin' = 'register',
-  password = config.ADMIN_PASSWORD,
+  password = 'a-strong-test-password',
 ) {
   const ip = '192.0.2.10';
   const captchaKey = `test-captcha-${randomUUID()}`;
@@ -106,25 +106,37 @@ describe('Email identity and administrator boundaries', () => {
     ).rejects.toThrow('请先登录账户后使用 AI 助手。');
   });
 
-  it('keeps existing password login available until a verified administrator is assigned', async () => {
+  it('rejects public administrator login before server-side provisioning', async () => {
     await expect(
       identity.adminLogin(
-        undefined,
-        config.ADMIN_PASSWORD,
+        'admin@example.com',
+        'a-strong-test-password',
         undefined,
         '192.0.2.10',
         reply(),
       ),
-    ).resolves.toEqual({authenticated: true});
+    ).rejects.toThrow('管理员尚未由服务器运维人员初始化');
+  });
+  it('provisions the first administrator once through the server-only service', async () => {
+    const result = await provisionFirstAdmin(
+      db,
+      ' Root@Example.com ',
+      'a-strong-test-password',
+    );
+    const user = await db.user.findUniqueOrThrow({
+      where: {email: 'root@example.com'},
+    });
+    expect(user).toMatchObject({id: result.id, role: 'admin'});
+    expect(user.passwordHash).toMatch(/^scrypt\$16384\$8\$1\$/);
     await expect(
-      identity.adminLogin(
-        undefined,
-        'incorrect-password',
-        undefined,
-        '192.0.2.10',
-        reply(),
-      ),
-    ).rejects.toThrow();
+      provisionFirstAdmin(db, 'second@example.com', 'a-strong-test-password'),
+    ).rejects.toThrow('A site administrator already exists.');
+    await expect(
+      db.user.findUnique({where: {email: 'second@example.com'}}),
+    ).resolves.toBeNull();
+    await expect(
+      db.auditLog.findFirst({where: {action: 'admin.server.provision'}}),
+    ).resolves.toMatchObject({actorId: null, target: user.id});
   });
   it('registers verified users with a password, hashes OTPs and issues HttpOnly sessions', async () => {
     const input = await challenge();
@@ -222,9 +234,7 @@ describe('Email identity and administrator boundaries', () => {
         reply(),
       )
     ).user;
-    await adminSession();
-    await identity.setRole(user.id, 'admin', adminToken, null);
-    expect(await db.adminSession.count()).toBe(0);
+    await provisionFirstAdmin(db, user.email, 'a-strong-test-password');
     await expect(
       identity.adminLogin(
         user.email,
@@ -311,7 +321,7 @@ describe('Email identity and administrator boundaries', () => {
         user.email,
         'admin',
         '192.0.2.1',
-        config.ADMIN_PASSWORD,
+        'a-strong-test-password',
         `test-captcha-${randomUUID()}`,
       ),
     ).rejects.toThrow();

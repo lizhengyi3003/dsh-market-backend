@@ -1,0 +1,2 @@
+DELETE FROM "AdminSession" WHERE "userId" IS NULL;
+ALTER TABLE "AdminSession" ALTER COLUMN "userId" SET NOT NULL;

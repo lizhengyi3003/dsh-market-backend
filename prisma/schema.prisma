@@ -180,10 +180,10 @@ model AgentToolCall {
 
 model AdminSession {
   tokenHash String   @id
-  userId    String?
+  userId    String
   expiresAt DateTime
   createdAt DateTime @default(now())
-  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
