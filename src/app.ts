@@ -33,6 +33,9 @@ import {Database} from './database.js';
 import {IndexService} from './index-service.js';
 import {Queue} from './queue.js';
 import {SyncService} from './sync.js';
+import {EmailService} from './email.js';
+import {IdentityService} from './identity.js';
+import {IdentityController} from './identity-controller.js';
 
 @Catch()
 class ErrorFilter implements ExceptionFilter {
@@ -67,6 +70,7 @@ class ErrorFilter implements ExceptionFilter {
     AdminController,
     AgentController,
     PublicController,
+    IdentityController,
   ],
   providers: [
     Database,
@@ -77,6 +81,8 @@ class ErrorFilter implements ExceptionFilter {
     IndexService,
     Auth,
     AgentService,
+    EmailService,
+    IdentityService,
   ],
 })
 export class AppModule {}

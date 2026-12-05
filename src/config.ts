@@ -21,6 +21,9 @@ const schema = z.object({
   AGENT_MODEL: z.string().default('gpt-6.1-sol'),
   AGENT_API_KEY: z.string().default(''),
   AGENT_TRANSPORT: z.enum(['dsh', 'responses']).default('dsh'),
+  SENDPULSE_API_KEY: z.string().default(''),
+  SENDPULSE_FROM_EMAIL: z.string().default(''),
+  SENDPULSE_FROM_NAME: z.string().default('飞船 DSH 插件市场'),
   CACHE_MAX_BYTES: z.coerce.number().int().positive().default(1073741824),
   UPSTREAM_TIMEOUT_MS: z.coerce.number().int().min(100).default(15000),
 });
@@ -35,6 +38,7 @@ export const upstreamHosts = new Set(
 export function redactServerSecrets(value: string): string {
   for (const secret of [
     config.AGENT_API_KEY,
+    config.SENDPULSE_API_KEY,
     config.ADMIN_PASSWORD,
     config.SESSION_SECRET,
   ]) {

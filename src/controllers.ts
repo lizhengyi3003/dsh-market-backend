@@ -31,6 +31,8 @@ import {IndexService} from './index-service.js';
 import {SyncService} from './sync.js';
 import {config} from './config.js';
 import {validateUpstream} from './http.js';
+import {IdentityService} from './identity.js';
+import {codeInput} from './identity-controller.js';
 
 @ApiTags('Catalog')
 @Controller('api/v1')
@@ -88,6 +90,7 @@ export class AdminController {
     @Inject(SyncService) private readonly sync: SyncService,
     @Inject(Database) private readonly db: Database,
     @Inject(CacheService) private readonly cache: CacheService,
+    @Inject(IdentityService) private readonly identity: IdentityService,
   ) {}
 
   @Post('auth/login')
@@ -96,7 +99,12 @@ export class AdminController {
     schema: {
       type: 'object',
       required: ['password'],
-      properties: {password: {type: 'string', format: 'password'}},
+      properties: {
+        password: {type: 'string', format: 'password'},
+        email: {type: 'string', format: 'email'},
+        challengeId: {type: 'string', format: 'uuid'},
+        code: {type: 'string', pattern: '^\\d{6}$'},
+      },
     },
   })
   login(
@@ -105,8 +113,17 @@ export class AdminController {
     @Res({passthrough: true}) reply: FastifyReply,
   ) {
     this.auth.checkOrigin(request);
-    return this.auth.login(
-      z.object({password: z.string().max(300)}).parse(body).password,
+    const {password, ...verification} = z
+      .strictObject({
+        password: z.string().max(300),
+        email: z.string().optional(),
+        challengeId: z.string().optional(),
+        code: z.string().optional(),
+      })
+      .parse(body);
+    return this.identity.adminLogin(
+      password,
+      verification.email ? codeInput.parse(verification) : undefined,
       reply,
     );
   }

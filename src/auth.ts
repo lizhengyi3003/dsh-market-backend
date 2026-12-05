@@ -5,6 +5,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import type {Prisma} from '@prisma/client';
 import type {FastifyReply, FastifyRequest} from 'fastify';
 import {config} from './config.js';
 import {Database} from './database.js';
@@ -25,7 +26,7 @@ export class Auth {
       throw new ForbiddenException('不允许跨站管理操作。');
   }
 
-  async login(password: string, reply: FastifyReply) {
+  verifyPassword(password: string) {
     if (
       !timingSafeEqual(
         Buffer.from(hash(password)),
@@ -34,16 +35,23 @@ export class Auth {
     ) {
       throw new UnauthorizedException('管理员密码不正确。');
     }
+  }
+
+  async createSession(tx: Prisma.TransactionClient) {
     const token = randomBytes(32).toString('base64url');
-    await this.db.adminSession.deleteMany({
+    await tx.adminSession.deleteMany({
       where: {expiresAt: {lt: new Date()}},
     });
-    await this.db.adminSession.create({
+    await tx.adminSession.create({
       data: {
         tokenHash: hash(token),
         expiresAt: new Date(Date.now() + 8 * 3600000),
       },
     });
+    return token;
+  }
+
+  setSessionCookie(reply: FastifyReply, token: string) {
     reply.setCookie('dsh_admin', token, {
       httpOnly: true,
       secure: config.NODE_ENV === 'production',
