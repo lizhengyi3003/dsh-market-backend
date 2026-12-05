@@ -5,9 +5,14 @@ component=${1:?component required}
 revision=${2:?revision required}
 [[ "$component" =~ ^(frontend|backend)$ && "$revision" =~ ^[a-f0-9]{40}$ ]]
 image="ghcr.io/lizhengyi3003/dsh-market-${component}:${revision}"
-docker pull "$image"
 exec 9>/opt/dsh-market/.deploy.lock
 flock -w 600 9
+available_kib=$(df -Pk /opt/dsh-market | awk 'NR==2 {print $4}')
+if (( available_kib < 3 * 1024 * 1024 )); then
+  echo 'Deployment needs at least 3 GiB free space; inspect project image retention first.' >&2
+  exit 1
+fi
+docker pull "$image"
 verify_endpoints() {
   local base=$1 path
   for path in / /healthz /readyz '/api/v1/plugins?page_size=1' /marketplace.json; do
@@ -38,3 +43,6 @@ fi
 printf '%s %s %s\n' "$(date -u +%FT%TZ)" "$component" "$revision" >> deployments.log
 verify_endpoints https://dsh-market.feichuan.ltd
 echo 'Origin and public HTTPS endpoints verified.'
+if [[ -x /opt/dsh-market/prune-project-images.sh ]]; then
+  /opt/dsh-market/prune-project-images.sh || echo 'Project image retention needs inspection.' >&2
+fi

@@ -187,6 +187,7 @@ model AdminSession {
 model User {
   id          String        @id @default(uuid())
   email       String        @unique
+  passwordHash String?      @db.Text
   role        String        @default("user")
   verifiedAt  DateTime
   createdAt   DateTime      @default(now())
@@ -219,6 +220,25 @@ model EmailChallenge {
   @@index([createdAt])
   @@index([email, createdAt])
   @@index([ipHash, createdAt])
+}
+
+model CaptchaProof {
+  keyHash     String    @id
+  ipHash      String
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([expiresAt])
+}
+
+model AuthAttempt {
+  keyHash         String    @id
+  attempts        Int       @default(0)
+  windowStartedAt DateTime  @default(now())
+  blockedUntil    DateTime?
+
+  @@index([blockedUntil])
 }
 
 model AuditLog {

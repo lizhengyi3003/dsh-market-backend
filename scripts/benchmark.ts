@@ -3,7 +3,10 @@ import {performance} from 'node:perf_hooks';
 import {Database} from '../src/database.js';
 import '../src/config.js';
 
-if (!process.env.DATABASE_URL?.includes('/dsh_market_test'))
+if (
+  new URL(process.env.DATABASE_URL || 'postgresql://localhost/').pathname !==
+  '/dsh_market_test'
+)
   throw new Error('Benchmarks require the isolated dsh_market_test database.');
 const db = new Database();
 await db.$executeRawUnsafe('CREATE EXTENSION IF NOT EXISTS pg_trgm');

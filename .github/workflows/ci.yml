@@ -42,6 +42,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm format:check
+      - run: pnpm --registry=https://registry.npmjs.org audit --prod --audit-level=high
       - run: pnpm test
       - run: pnpm build
       - run: pnpm db:migrate

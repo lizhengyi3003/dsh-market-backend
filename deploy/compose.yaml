@@ -35,6 +35,9 @@ services:
     volumes: [app_data:/app/data]
     depends_on:
       postgres: {condition: service_healthy}
+    networks:
+      default: {}
+      captcha: {}
     healthcheck:
       test:
         [
@@ -78,3 +81,7 @@ secrets:
 volumes:
   postgres_data:
   app_data:
+networks:
+  captcha:
+    external: true
+    name: dsh-market-captcha

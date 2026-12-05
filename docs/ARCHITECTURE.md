@@ -9,6 +9,8 @@ flowchart LR
   Tunnel --> Web[Nginx 与 Vue]
   Web --> API[NestJS API]
   API --> DB[(PostgreSQL)]
+  API --> Captcha[Go 通用验证码服务]
+  API --> Email[SendPulse 专属发件身份]
   Worker[后台 Worker] --> DB
   Worker --> Sources[真实公开来源]
   Worker --> Files[(快照与已校验文件)]
@@ -37,6 +39,10 @@ flowchart LR
 助手支持各种话题，普通问题无需调用工具。应用不设置每日或每 IP 每小时的提问配额，公开查询与提问也不使用管理员写接口的 HTTP 频率限制。三个工具的能力始终只读，话题范围不会扩大其权限；后台保存任务与工具日志是服务自身行为。请求体大小、单次执行时限和工具循环保护用于约束一次任务的资源消耗，不限制用户累计提问次数。每次问题仍是独立任务，不自动延续前次上下文。返回文本由 Vue 文本插值展示，不作为 HTML 执行。
 
 ## 工程边界
+
+身份控制器负责严格解析参数和检查来源；IdentityService 负责验证码的一次消费、密码校验和角色边界；BehaviorCaptchaService 只适配私有 Go 服务且裁掉答案字段，EmailService 只处理邮件投递。验证码证明与 IP 绑定，注册与重置的 OTP 用途隔离。密码采用随机盐 scrypt，重置后注销全部普通会话。迁移保留历史 `user/admin` 验证码记录，并允许新的 `register/reset` 用途，应用镜像回退无需删除历史数据。
+
+界面样式按全局职责分为 `style.css`（基础、布局、页面）、`components.css`（共享控件外观）和 `motion.css`（统一时长、交互状态和动画）。需要测量元素尺寸的展开动效集中在 `motion.ts`，读取相同 CSS 动画变量，并遵循系统减少动态效果设置。Vue 组件不定义局部样式表。
 
 PostgreSQL 同时承载业务与 pg-boss 任务，适配单台 2 核约 3.4 GiB 服务器。缓存有 1 GiB 上限，单文件 64 MiB，Worker 按队列串行领取。此部署不是多机高可用；更新可能有短暂切换。数据库迁移先采用可兼容结构变更，应用回退不等于数据库自动回退。
 

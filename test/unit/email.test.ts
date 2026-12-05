@@ -20,7 +20,7 @@ describe('SendPulse transaction mail', () => {
       .fn()
       .mockResolvedValue(new Response(JSON.stringify({result: true})));
     vi.stubGlobal('fetch', fetch);
-    await new EmailService().sendCode('user@example.com', '012345', 'user');
+    await new EmailService().sendCode('user@example.com', '012345', 'register');
     const [url, request] = fetch.mock.calls[0]!;
     expect(url).toBe('https://api.sendpulse.com/smtp/emails');
     expect(request.redirect).toBe('error');

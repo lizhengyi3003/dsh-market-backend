@@ -1,0 +1,11 @@
+# 架构与代码规范
+
+前后端为相邻目录下的两个独立 Git 仓库。前端 Vue 3 + TypeScript + Pinia + TanStack Query；后端 NestJS + Fastify + Prisma + PostgreSQL，Worker 使用 pg-boss。Docker 管理独立 web、API、Worker、数据库与 Cloudflare Tunnel。
+
+代码采用 Google TypeScript 风格原则及仓库 ESLint/Prettier 规则。路由页组织业务交互，共享组件处理复用行为，API 客户端负责网络边界，服务端控制器严格验证未知输入，服务类负责事务和权限。不要在 UI 中拼接 HTML 或执行模型提供的代码。
+
+前端全局样式由 `style.css` 管理基础、布局和页面，`components.css` 管理共享控件外观，`motion.css` 管理时长、曲线、状态和动画。测量高度的展开动画由 `motion.ts` 统一实现；组件不写局部样式。减少动态效果设置同时覆盖 CSS 和程序动画。
+
+Go 验证码只通过 API 代理，答案坐标不暴露给浏览器。行为验证证明绑定 IP，5 分钟有效且一次消费。邮件验证码用途隔离，10 分钟有效，最多五次验证失败。密码使用随机盐 scrypt。密码重置撤销已有用户会话。模型子进程无法获得数据库凭据或管理工具。
+
+[后端完整设计](https://github.com/lizhengyi3003/dsh-market-backend/blob/main/docs/ARCHITECTURE.md) · [本仓库贡献规范](https://github.com/lizhengyi3003/dsh-market-backend/blob/main/CONTRIBUTING.md)

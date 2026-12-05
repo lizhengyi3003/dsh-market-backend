@@ -7,10 +7,19 @@ export class EmailService {
     return Boolean(config.SENDPULSE_API_KEY && config.SENDPULSE_FROM_EMAIL);
   }
 
-  async sendCode(email: string, code: string, purpose: 'user' | 'admin') {
+  async sendCode(
+    email: string,
+    code: string,
+    purpose: 'register' | 'reset' | 'admin',
+  ) {
     if (!this.available())
       throw new ServiceUnavailableException('邮件服务尚未配置。');
-    const action = purpose === 'admin' ? '管理员登录' : '注册或登录';
+    const action =
+      purpose === 'admin'
+        ? '管理员登录'
+        : purpose === 'reset'
+          ? '重置密码'
+          : '注册账户';
     const text = `你的 ${action}验证码是 ${code}，10 分钟内有效，仅可使用一次。\n如果不是你本人操作，请忽略此邮件。\n飞船 DSH 插件市场 · ${config.PUBLIC_URL}`;
     try {
       const response = await fetch('https://api.sendpulse.com/smtp/emails', {
