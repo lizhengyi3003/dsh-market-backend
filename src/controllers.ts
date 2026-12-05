@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBody,
+  ApiCookieAuth,
   ApiOperation,
   ApiParam,
   ApiQuery,
@@ -22,6 +23,7 @@ import {
 import type {FastifyReply, FastifyRequest} from 'fastify';
 import {z} from 'zod';
 import {AgentService} from './agent.js';
+import {agentOptionsSchema} from './agent-options.js';
 import {Auth} from './auth.js';
 import {CacheService} from './cache.js';
 import {Catalog} from './catalog.js';
@@ -30,6 +32,8 @@ import {IndexService} from './index-service.js';
 import {SyncService} from './sync.js';
 import {config} from './config.js';
 import {validateUpstream} from './http.js';
+import {IdentityService} from './identity.js';
+import {codeInput} from './identity-controller.js';
 
 @ApiTags('Catalog')
 @Controller('api/v1')
@@ -87,6 +91,7 @@ export class AdminController {
     @Inject(SyncService) private readonly sync: SyncService,
     @Inject(Database) private readonly db: Database,
     @Inject(CacheService) private readonly cache: CacheService,
+    @Inject(IdentityService) private readonly identity: IdentityService,
   ) {}
 
   @Post('auth/login')
@@ -95,7 +100,12 @@ export class AdminController {
     schema: {
       type: 'object',
       required: ['password'],
-      properties: {password: {type: 'string', format: 'password'}},
+      properties: {
+        password: {type: 'string', format: 'password'},
+        email: {type: 'string', format: 'email'},
+        challengeId: {type: 'string', format: 'uuid'},
+        code: {type: 'string', pattern: '^\\d{6}$'},
+      },
     },
   })
   login(
@@ -104,8 +114,17 @@ export class AdminController {
     @Res({passthrough: true}) reply: FastifyReply,
   ) {
     this.auth.checkOrigin(request);
-    return this.auth.login(
-      z.object({password: z.string().max(300)}).parse(body).password,
+    const {password, ...verification} = z
+      .strictObject({
+        password: z.string().max(300),
+        email: z.string().optional(),
+        challengeId: z.string().optional(),
+        code: z.string().optional(),
+      })
+      .parse(body);
+    return this.identity.adminLogin(
+      password,
+      verification.email ? codeInput.parse(verification) : undefined,
       reply,
     );
   }
@@ -209,27 +228,42 @@ export class AgentController {
   constructor(
     @Inject(AgentService) private readonly agent: AgentService,
     @Inject(Auth) private readonly auth: Auth,
+    @Inject(IdentityService) private readonly identity: IdentityService,
   ) {}
 
   @Post('runs')
+  @ApiCookieAuth('dsh_user')
   @ApiBody({
     schema: {
       type: 'object',
       required: ['prompt'],
-      properties: {prompt: {type: 'string', minLength: 2, maxLength: 1200}},
+      properties: {
+        prompt: {type: 'string', minLength: 1},
+        webSearch: {type: 'boolean', default: false},
+        reasoningEffort: {
+          type: 'string',
+          enum: ['low', 'medium', 'high', 'xhigh'],
+          default: 'low',
+        },
+        fast: {type: 'boolean', default: false},
+      },
     },
   })
-  create(@Body() body: unknown, @Req() request: FastifyRequest) {
+  async create(@Body() body: unknown, @Req() request: FastifyRequest) {
     this.auth.checkOrigin(request);
-    return this.agent.create(
-      z.object({prompt: z.string()}).parse(body).prompt,
-      request.ip,
-    );
+    const user = await this.identity.requireUser(request);
+    const {prompt, ...options} = agentOptionsSchema
+      .extend({prompt: z.string()})
+      .strict()
+      .parse(body);
+    return this.agent.create(prompt, request.ip, user.id, options);
   }
 
   @Get('runs/:id')
-  get(@Param('id') id: string) {
-    return this.agent.get(id);
+  @ApiCookieAuth('dsh_user')
+  async get(@Param('id') id: string, @Req() request: FastifyRequest) {
+    const user = await this.identity.requireUser(request);
+    return this.agent.get(id, user.id);
   }
 }
 
@@ -318,7 +352,7 @@ export class PublicController {
     return {
       agentEnabled: Boolean(config.AGENT_API_KEY),
       agentModel: config.AGENT_MODEL,
-      agentDailyLimit: config.AGENT_DAILY_LIMIT,
+      agentDailyLimit: null,
       dshVersion: '0.2.2-rc.5',
       indexUrl: `${config.PUBLIC_URL}/marketplace.json`,
       sourceUrl: 'https://github.com/lizhengyi3003/dsh-market-backend',

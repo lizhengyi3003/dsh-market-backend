@@ -33,6 +33,9 @@ import {Database} from './database.js';
 import {IndexService} from './index-service.js';
 import {Queue} from './queue.js';
 import {SyncService} from './sync.js';
+import {EmailService} from './email.js';
+import {IdentityService} from './identity.js';
+import {IdentityController} from './identity-controller.js';
 
 @Catch()
 class ErrorFilter implements ExceptionFilter {
@@ -67,6 +70,7 @@ class ErrorFilter implements ExceptionFilter {
     AdminController,
     AgentController,
     PublicController,
+    IdentityController,
   ],
   providers: [
     Database,
@@ -77,6 +81,8 @@ class ErrorFilter implements ExceptionFilter {
     IndexService,
     Auth,
     AgentService,
+    EmailService,
+    IdentityService,
   ],
 })
 export class AppModule {}
@@ -114,6 +120,9 @@ export async function createApp(logging = true) {
     max: 150,
     timeWindow: '1 minute',
     keyGenerator: request => request.ip,
+    allowList: request =>
+      request.method === 'GET' ||
+      request.routeOptions.url === '/api/v1/agent/runs',
   });
   app.useGlobalFilters(new ErrorFilter());
   app.enableShutdownHooks();
@@ -122,10 +131,15 @@ export async function createApp(logging = true) {
     new DocumentBuilder()
       .setTitle('DSH Market API')
       .setDescription(
-        'Persistent local plugin catalog, recoverable synchronization, verified artifact cache and read-only Agent tools. Public queries need no login; mutations require an HttpOnly administrator session.',
+        'Persistent local plugin catalog, recoverable synchronization, verified artifact cache and read-only Agent tools. Public catalog queries need no login; Agent use requires a verified user session and management mutations require an administrator session.',
       )
       .setVersion('1.0.0')
       .addCookieAuth('dsh_admin')
+      .addCookieAuth(
+        'dsh_user',
+        {type: 'apiKey', in: 'cookie', name: 'dsh_user'},
+        'dsh_user',
+      )
       .build(),
   );
   SwaggerModule.setup('api/docs', app, doc, {

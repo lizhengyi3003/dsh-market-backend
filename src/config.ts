@@ -21,8 +21,9 @@ const schema = z.object({
   AGENT_MODEL: z.string().default('gpt-6.1-sol'),
   AGENT_API_KEY: z.string().default(''),
   AGENT_TRANSPORT: z.enum(['dsh', 'responses']).default('dsh'),
-  AGENT_DAILY_LIMIT: z.coerce.number().int().min(0).default(40),
-  AGENT_HOURLY_IP_LIMIT: z.coerce.number().int().min(0).default(5),
+  SENDPULSE_API_KEY: z.string().default(''),
+  SENDPULSE_FROM_EMAIL: z.string().default(''),
+  SENDPULSE_FROM_NAME: z.string().default('飞船 DSH 插件市场'),
   CACHE_MAX_BYTES: z.coerce.number().int().positive().default(1073741824),
   UPSTREAM_TIMEOUT_MS: z.coerce.number().int().min(100).default(15000),
 });
@@ -33,10 +34,23 @@ export const upstreamHosts = new Set(
   config.SOURCE_HOSTS.split(',').map(x => x.trim()),
 );
 
+/** Remove exact configured secrets, including keys without a known prefix. */
+export function redactServerSecrets(value: string): string {
+  for (const secret of [
+    config.AGENT_API_KEY,
+    config.SENDPULSE_API_KEY,
+    config.ADMIN_PASSWORD,
+    config.SESSION_SECRET,
+  ]) {
+    if (secret) value = value.replaceAll(secret, '[redacted]');
+  }
+  return value;
+}
+
 /** Removes credentials and internal connection strings from stored errors. */
 export function safeError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
-  return message
+  return redactServerSecrets(message)
     .replace(/sk-[A-Za-z0-9_-]+/g, '[redacted]')
     .replace(/postgres(?:ql)?:\/\/\S+/g, '[database]')
     .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')

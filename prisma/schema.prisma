@@ -145,18 +145,26 @@ model CachedArtifact {
 }
 
 model AgentRun {
-  id         String          @id @default(uuid())
-  ipHash     String
-  prompt     String
-  status     String          @default("queued")
-  model      String
-  answer     String?
-  error      String?
-  createdAt  DateTime        @default(now())
-  finishedAt DateTime?
-  calls      AgentToolCall[]
+  id              String          @id @default(uuid())
+  userId          String?
+  ipHash          String
+  prompt          String
+  status          String          @default("queued")
+  model           String
+  webSearch       Boolean         @default(false)
+  reasoningEffort String          @default("low")
+  fast            Boolean         @default(false)
+  serviceTier     String?
+  sources         Json            @default("[]")
+  answer          String?
+  error           String?
+  createdAt       DateTime        @default(now())
+  finishedAt      DateTime?
+  user            User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  calls           AgentToolCall[]
 
   @@index([ipHash, createdAt])
+  @@index([userId, createdAt])
 }
 
 model AgentToolCall {
@@ -174,6 +182,43 @@ model AdminSession {
   tokenHash String   @id
   expiresAt DateTime
   createdAt DateTime @default(now())
+}
+
+model User {
+  id          String        @id @default(uuid())
+  email       String        @unique
+  role        String        @default("user")
+  verifiedAt  DateTime
+  createdAt   DateTime      @default(now())
+  lastLoginAt DateTime      @default(now())
+  sessions    UserSession[]
+  agentRuns   AgentRun[]
+}
+
+model UserSession {
+  tokenHash String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model EmailChallenge {
+  id        String    @id @default(uuid())
+  email     String
+  purpose   String
+  codeHash  String
+  ipHash    String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([createdAt])
+  @@index([email, createdAt])
+  @@index([ipHash, createdAt])
 }
 
 model AuditLog {
