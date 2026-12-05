@@ -486,6 +486,31 @@
         "tags": ["Identity"]
       }
     },
+    "/api/v1/identity/captcha": {
+      "get": {
+        "operationId": "IdentityController_captcha",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Get a generic human-verification challenge",
+        "tags": ["Identity"]
+      }
+    },
+    "/api/v1/identity/captcha/check": {
+      "post": {
+        "operationId": "IdentityController_checkCaptcha",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Identity"]
+      }
+    },
     "/api/v1/identity/codes": {
       "post": {
         "operationId": "IdentityController_request",
@@ -496,7 +521,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["email"],
+                "required": ["email", "purpose", "captchaKey"],
                 "properties": {
                   "email": {
                     "type": "string",
@@ -504,12 +529,14 @@
                   },
                   "purpose": {
                     "type": "string",
-                    "enum": ["user", "admin"],
-                    "default": "user"
+                    "enum": ["register", "reset", "admin"]
                   },
                   "password": {
                     "type": "string",
                     "format": "password"
+                  },
+                  "captchaKey": {
+                    "type": "string"
                   }
                 }
               }
@@ -524,9 +551,9 @@
         "tags": ["Identity"]
       }
     },
-    "/api/v1/identity/login": {
+    "/api/v1/identity/register": {
       "post": {
-        "operationId": "IdentityController_login",
+        "operationId": "IdentityController_register",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -534,7 +561,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["email", "challengeId", "code"],
+                "required": ["email", "challengeId", "code", "password"],
                 "properties": {
                   "email": {
                     "type": "string",
@@ -547,6 +574,12 @@
                   "code": {
                     "type": "string",
                     "pattern": "^\\d{6}$"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 12,
+                    "maxLength": 128
                   }
                 }
               }
@@ -558,6 +591,86 @@
             "description": ""
           }
         },
+        "summary": "Register a user after verifying a one-time code",
+        "tags": ["Identity"]
+      }
+    },
+    "/api/v1/identity/login": {
+      "post": {
+        "operationId": "IdentityController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 12,
+                    "maxLength": 128
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Identity"]
+      }
+    },
+    "/api/v1/identity/password/reset": {
+      "post": {
+        "operationId": "IdentityController_resetPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "challengeId", "code", "password"],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "challengeId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 12,
+                    "maxLength": 128
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Reset a user password with a verified email code",
         "tags": ["Identity"]
       }
     },

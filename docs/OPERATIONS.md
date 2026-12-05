@@ -4,6 +4,10 @@
 
 在 Linux 服务器创建 `/opt/dsh-market`，放置 `deploy/compose.yaml` 为 `compose.yaml`，将 `.env.example` 复制为权限 600 的 `.env`。填写强随机密码、PUBLIC_URL、真实模型配置和数据库 URL。PostgreSQL 服务主机名为 postgres，API 内部端口 4311。配置 `POSTGRES_USER=dsh_market`、`POSTGRES_DB=dsh_market`、`POSTGRES_PASSWORD`，并使 DATABASE_URL 匹配。
 
+账户注册、重置密码和管理员邮箱验证码都需要 Go 通用验证码服务。生产 `.env` 设置 `CAPTCHA_ENABLED=true`、`CAPTCHA_SERVICE_URL=http://dsh-common-captcha-client:8080`。首次部署前运行 `deploy/ensure-captcha-network.sh`，它建立独立 bridge 网络并将现有 Go 验证码容器以别名 `dsh-common-captcha-client` 接入；该别名只属于验证码容器，API 不能重复声明。网络不发布主机端口，现有验证码容器的名称和其他应用连接保持可用。用户注册使用邮箱验证码设置密码，后续登录使用邮箱与密码；遗留账户可通过邮箱验证码设置密码。验证码证明绑定来源 IP、短时有效且一次一用。
+
+发件地址使用本服务专属的 `dsh-market@feichuan.ltd`，通过 SendPulse 已验证发件身份发送。Cloudflare Email Routing 负责收件转发；它与 SendPulse 出站邮件是两条独立链路。转发目标必须由域名持有者完成验证，不能把发件身份激活当作收件箱存在的证明。
+
 服务器实际 IP、SSH 用户和密钥存储在 GitHub Actions Variables/Secrets；README 不包含个人 SSH 私钥路径。使用项目专用 Ed25519 公钥，在 authorized_keys 加 `restrict,command="/opt/dsh-market/deploy-entry.sh"`，只接受 deploy frontend|backend 加 40 位提交 SHA。入口和发布脚本由管理员维护，不能由这个密钥任意替换。
 
 Cloudflare 新建项目独立 Tunnel，将 `dsh-market.feichuan.ltd` 路由到 `http://web:8080`，添加 404 catch-all。代理 CNAME 指向 Tunnel UUID 的 cfargotunnel.com 地址。将 token 存为服务器 `tunnel-token` 私有文件，使用 Compose secret 挂载；容器内 cloudflared 必须能读取该文件。根域名无须改变。
@@ -27,6 +31,8 @@ docker compose up -d --wait api worker web tunnel
 ## 更新和回退
 
 两仓库 Actions 检查通过后推送 GHCR 完整 SHA 标签，使用受限 SSH 执行 release.sh。后端更新前 pg_dump，运行迁移，再更新 api、worker 和依赖它们的 web；前端更新只替换 web。`.env.previous` 保存上一应用镜像配置，失败时回退镜像。发布记录写入 deployments.log。
+
+将 `prune-project-images.sh` 一同安装到 `/opt/dsh-market` 并设为可执行。发布锁覆盖拉取镜像与切换配置；磁盘可用空间不足 3 GiB 时在拉取前中止。成功验证公网后只清理本项目前后端的历史镜像，每类至少保留最新三个镜像，并保留当前/上一配置和任何容器引用的镜像；不会清理其他项目或数据卷。构建应在 GitHub Actions 进行，服务器不保存构建缓存。
 
 应用发布使用锁避免两仓库同时切换。受限 SSH 命令在服务器检查源站首页、健康端点、目录 API 和市场索引，源站检查失败时回退镜像。成功后记录实际版本，再通过 Cloudflare 公网 HTTPS 检查同一组端点。公网检查失败会使 Actions 报错，便于排查边缘或 Tunnel。管理员变更服务器脚本时应先校验 `bash -n`，维护 Compose 与脚本版本。备份不包含模型密钥；秘密应另行安全保管。
 

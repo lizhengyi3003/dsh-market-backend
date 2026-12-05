@@ -36,6 +36,7 @@ import {SyncService} from './sync.js';
 import {EmailService} from './email.js';
 import {IdentityService} from './identity.js';
 import {IdentityController} from './identity-controller.js';
+import {BehaviorCaptchaService} from './captcha.js';
 
 @Catch()
 class ErrorFilter implements ExceptionFilter {
@@ -83,6 +84,7 @@ class ErrorFilter implements ExceptionFilter {
     AgentService,
     EmailService,
     IdentityService,
+    BehaviorCaptchaService,
   ],
 })
 export class AppModule {}

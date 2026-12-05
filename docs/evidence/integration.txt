@@ -2,8 +2,8 @@
  RUN  v4.1.12 D:/project/web/dsh-market/backend
 
 
- Test Files  1 passed (1)
-      Tests  11 passed (11)
-   Start at  15:37:53
-   Duration  16.23s (transform 176ms, setup 0ms, import 809ms, tests 15.10s, environment 0ms)
+ Test Files  2 passed (2)
+      Tests  25 passed (25)
+   Start at  16:30:49
+   Duration  34.79s (transform 258ms, setup 0ms, import 1.31s, tests 33.02s, environment 0ms)
 

@@ -24,6 +24,11 @@ const schema = z.object({
   SENDPULSE_API_KEY: z.string().default(''),
   SENDPULSE_FROM_EMAIL: z.string().default(''),
   SENDPULSE_FROM_NAME: z.string().default('飞船 DSH 插件市场'),
+  CAPTCHA_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform(value => value === 'true'),
+  CAPTCHA_SERVICE_URL: z.url().default('http://127.0.0.1:8080'),
   CACHE_MAX_BYTES: z.coerce.number().int().positive().default(1073741824),
   UPSTREAM_TIMEOUT_MS: z.coerce.number().int().min(100).default(15000),
 });
