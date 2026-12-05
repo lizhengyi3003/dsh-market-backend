@@ -147,7 +147,7 @@ async function catalogState() {
   }));
 }
 
-describe.sequential('catalog publication and recovery', () => {
+describe('catalog publication and recovery', {concurrent: false}, () => {
   it('deduplicates concurrent triggers and repeated snapshots', async () => {
     indexFixture = snapshotA;
     const tasks = await Promise.all([
@@ -308,7 +308,7 @@ describe.sequential('catalog publication and recovery', () => {
   });
 });
 
-describe.sequential('artifact transport', () => {
+describe('artifact transport', {concurrent: false}, () => {
   let versionId: string;
   beforeAll(async () => {
     await mkdir(join(dataDir, 'artifacts'), {recursive: true});
