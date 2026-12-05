@@ -131,10 +131,15 @@ export async function createApp(logging = true) {
     new DocumentBuilder()
       .setTitle('DSH Market API')
       .setDescription(
-        'Persistent local plugin catalog, recoverable synchronization, verified artifact cache and read-only Agent tools. Public queries need no login; mutations require an HttpOnly administrator session.',
+        'Persistent local plugin catalog, recoverable synchronization, verified artifact cache and read-only Agent tools. Public catalog queries need no login; Agent use requires a verified user session and management mutations require an administrator session.',
       )
       .setVersion('1.0.0')
       .addCookieAuth('dsh_admin')
+      .addCookieAuth(
+        'dsh_user',
+        {type: 'apiKey', in: 'cookie', name: 'dsh_user'},
+        'dsh_user',
+      )
       .build(),
   );
   SwaggerModule.setup('api/docs', app, doc, {

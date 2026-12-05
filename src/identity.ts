@@ -214,6 +214,13 @@ export class IdentityService {
     };
   }
 
+  async requireUser(request: FastifyRequest): Promise<{id: string}> {
+    const session = await this.session(request);
+    if (!session.user)
+      throw new UnauthorizedException('请先登录账户后使用 AI 助手。');
+    return {id: session.user.id};
+  }
+
   async logout(request: FastifyRequest, reply: FastifyReply) {
     if (request.cookies.dsh_user)
       await this.db.userSession.deleteMany({

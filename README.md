@@ -59,11 +59,11 @@ API 默认端口 4311；前端开发端口 4300。`PUBLIC_URL` 必须等于浏�
 
 `GET /api/v1/cache` 返回校验/续传状态；`POST /api/v1/cache/jobs` 传 `version_id`。缓存仅覆盖少量真实 npm 包；Git 版本继续使用固定提交。`/marketplace.json?mirror=1` 只把已验证版本改为本站 `/npm` registry，元数据中 tarball 指向已验证本地文件；不可用版本保留上游地址。
 
-`POST /api/v1/agent/runs` 传 `prompt`，可选 `webSearch`、`fast`（默认 false）及 `reasoningEffort=low|medium|high|xhigh`（默认 low）；`GET /api/v1/agent/runs/:id` 读取回答、实际 `serviceTier`、网页 `sources` 和工具轨迹。真实提供方为星驰 API 的 `gpt-6.1-sol`。该服务禁止脚本直接请求，默认 `AGENT_TRANSPORT=dsh` 通过真实 DSH 运行时调用；不伪装客户端。密钥使用环境变量，不写入 profile。无匹配、缺兼容信息和工具失败均保留真实结果。
+使用助手前需在 `/account` 验证邮箱登录。`POST /api/v1/agent/runs` 与 `GET /api/v1/agent/runs/:id` 均要求有效的普通用户会话；任务归属于创建者，其他账户无法读取回答和工具轨迹。提交 `prompt` 时可选 `webSearch`、`fast`（默认 false）及 `reasoningEffort=low|medium|high|xhigh`（默认 low）；读取结果会返回实际 `serviceTier`、网页 `sources` 和工具轨迹。真实提供方为星驰 API 的 `gpt-6.1-sol`。该服务禁止脚本直接请求，默认 `AGENT_TRANSPORT=dsh` 通过真实 DSH 运行时调用；不伪装客户端。密钥使用环境变量，不写入 profile。无匹配、缺兼容信息和工具失败均保留真实结果。
 
 联网通过该提供方原生 Responses `web_search` 实现，只有开启时才挂载，搜索记录和公开 HTTPS 来源保存到任务。模型提供的 URL 只作为来源链接展示，服务器不会据此抓取页面。Fast 请求 `service_tier=priority`，保持所选思考深度；提供方返回 `default` 时页面如实显示回落标准档，不承诺一定加速。DSH 的随机鉴权 loopback 网关只转发固定提供方的 Responses 路径，保留真实运行时归属头，并在宿主进程注入密钥；子进程只持有本次临时令牌。
 
-助手不设每日或每 IP 每小时提问额度，也不按话题限制回答。普通问题可以不调用工具；本站插件查询按需使用搜索、详情和对比三个只读工具，保留真实轨迹。公开 GET 查询和 Agent 提问不计入应用 HTTP 频率限制；管理员写操作和登录仍有频率保护。请求体大小、单次执行时间及工具循环保护继续生效，提供方自身的频率、余额和会话限制仍可能导致失败。前端在每条回答下方固定显示「内容由AI 生成,请仔细甄别」。
+助手不设每日或每 IP 每小时提问额度，也不按话题限制回答。普通问题可以不调用工具；本站插件查询按需使用搜索、详情和对比三个只读工具，保留真实轨迹。公开 GET 查询不计入应用 HTTP 频率限制；助手请求需登录，但也不计入该频率限制。管理员写操作和登录仍有频率保护。请求体大小、单次执行时间及工具循环保护继续生效，提供方自身的频率、余额和会话限制仍可能导致失败。前端在每条回答下方固定显示「内容由AI 生成,请仔细甄别」。
 
 非法参数 400，未登录 401，跨站请求 403，不存在 404，冲突 409，受保护写接口请求过快 429；内部错误只返回通用信息。完整调试说明见 Swagger。
 

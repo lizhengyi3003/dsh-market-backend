@@ -94,7 +94,12 @@ export class AgentService {
     @Inject(Catalog) private readonly catalog: Catalog,
   ) {}
 
-  async create(prompt: string, ip: string, preferences: unknown = {}) {
+  async create(
+    prompt: string,
+    ip: string,
+    userId: string,
+    preferences: unknown = {},
+  ) {
     const options = agentOptionsSchema.parse(preferences);
     prompt = z.string().trim().min(1).parse(prompt);
     if (!config.AGENT_API_KEY)
@@ -105,16 +110,16 @@ export class AgentService {
       .update(ip)
       .digest('hex');
     const row = await this.db.agentRun.create({
-      data: {prompt, ipHash, model: config.AGENT_MODEL, ...options},
+      data: {prompt, ipHash, userId, model: config.AGENT_MODEL, ...options},
     });
     await this.queue.send('agent', row.id);
     return {id: row.id, status: row.status};
   }
 
-  async get(id: string) {
+  async get(id: string, userId: string) {
     z.uuid().parse(id);
     const row = await this.db.agentRun.findUnique({
-      where: {id},
+      where: {id, userId},
       include: {calls: {orderBy: {createdAt: 'asc'}}},
     });
     if (!row) throw new NotFoundException('Agent 任务不存在。');

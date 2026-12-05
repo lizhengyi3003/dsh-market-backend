@@ -364,6 +364,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "dsh_user": []
+          }
+        ],
         "tags": ["Agent"]
       }
     },
@@ -376,6 +381,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "dsh_user": []
+          }
+        ],
         "tags": ["Agent"]
       }
     },
@@ -643,7 +653,7 @@
   },
   "info": {
     "title": "DSH Market API",
-    "description": "Persistent local plugin catalog, recoverable synchronization, verified artifact cache and read-only Agent tools. Public queries need no login; mutations require an HttpOnly administrator session.",
+    "description": "Persistent local plugin catalog, recoverable synchronization, verified artifact cache and read-only Agent tools. Public catalog queries need no login; Agent use requires a verified user session and management mutations require an administrator session.",
     "version": "1.0.0",
     "contact": {}
   },
@@ -655,6 +665,11 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "dsh_admin"
+      },
+      "dsh_user": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "dsh_user"
       }
     },
     "schemas": {}

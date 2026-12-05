@@ -28,6 +28,12 @@ function fixture() {
   const db = {
     agentRun: {
       create: vi.fn().mockResolvedValue(run),
+      findUnique: vi.fn().mockResolvedValue({
+        ...run,
+        userId: 'user-1',
+        ipHash: 'private',
+        calls: [],
+      }),
       updateMany: vi.fn().mockResolvedValue({count: 1}),
       findUniqueOrThrow: vi.fn().mockResolvedValue(run),
       update: vi.fn().mockResolvedValue(run),
@@ -50,11 +56,16 @@ describe('Agent public questions and read-only access', () => {
     const prompts = ['好', '解释一下天空的颜色。'.repeat(200)];
     for (let i = 0; i < 7; i++) {
       await expect(
-        agent.create(prompts[i % prompts.length]!, '192.0.2.10'),
+        agent.create(prompts[i % prompts.length]!, '192.0.2.10', 'user-1'),
       ).resolves.toMatchObject({status: 'queued'});
     }
     expect(db.agentRun.create).toHaveBeenCalledTimes(7);
     expect(queue.send).toHaveBeenCalledTimes(7);
+    expect(db.agentRun.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({userId: 'user-1'}),
+      }),
+    );
     expect(
       db.agentRun.create.mock.calls[1]![0].data.prompt.length,
     ).toBeGreaterThan(1200);
@@ -123,7 +134,7 @@ describe('Agent public questions and read-only access', () => {
 
   it('persists the selected controls and rejects unknown reasoning levels', async () => {
     const {agent, db} = fixture();
-    await agent.create('查找 Vue 最新版本', '192.0.2.10', {
+    await agent.create('查找 Vue 最新版本', '192.0.2.10', 'user-1', {
       webSearch: true,
       fast: true,
       reasoningEffort: 'high',
@@ -136,8 +147,28 @@ describe('Agent public questions and read-only access', () => {
       }),
     });
     await expect(
-      agent.create('问题', '192.0.2.10', {reasoningEffort: 'arbitrary'}),
+      agent.create('问题', '192.0.2.10', 'user-1', {
+        reasoningEffort: 'arbitrary',
+      }),
     ).rejects.toThrow();
+  });
+
+  it('scopes saved answers and tool records to the authenticated account', async () => {
+    const {agent, db} = fixture();
+    const runId = 'd9b88f76-cc11-4ab5-86a2-58b2fcc2ecbb';
+    await expect(agent.get(runId, 'user-1')).resolves.toMatchObject({
+      id: 'run-id',
+      userId: 'user-1',
+      calls: [],
+    });
+    expect(db.agentRun.findUnique).toHaveBeenCalledWith({
+      where: {id: runId, userId: 'user-1'},
+      include: {calls: {orderBy: {createdAt: 'asc'}}},
+    });
+    db.agentRun.findUnique.mockResolvedValueOnce(null);
+    await expect(agent.get(runId, 'user-2')).rejects.toThrow(
+      'Agent 任务不存在。',
+    );
   });
 
   it('uses queued controls and persists native search evidence with the actual service tier', async () => {

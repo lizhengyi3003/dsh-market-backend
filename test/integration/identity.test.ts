@@ -60,6 +60,33 @@ beforeEach(async () => {
 afterAll(() => db.$disconnect());
 
 describe('Email identity and administrator boundaries', () => {
+  it('requires an active email identity before granting Agent access', async () => {
+    await expect(
+      identity.requireUser({cookies: {}} as FastifyRequest),
+    ).rejects.toThrow('请先登录账户后使用 AI 助手。');
+
+    const user = await db.user.create({
+      data: {email: 'assistant@example.com', verifiedAt: new Date()},
+    });
+    const token = 'verified-assistant-session-token';
+    await db.userSession.create({
+      data: {
+        tokenHash: hash(token),
+        userId: user.id,
+        expiresAt: new Date(Date.now() + 60000),
+      },
+    });
+    await expect(
+      identity.requireUser({cookies: {dsh_user: token}} as FastifyRequest),
+    ).resolves.toEqual({id: user.id});
+
+    await expect(
+      identity.requireUser({
+        cookies: {dsh_user: 'invalid-session'},
+      } as FastifyRequest),
+    ).rejects.toThrow('请先登录账户后使用 AI 助手。');
+  });
+
   it('keeps existing password login available until a verified administrator is assigned', async () => {
     await expect(
       identity.adminLogin(config.ADMIN_PASSWORD, undefined, reply()),

@@ -146,6 +146,7 @@ model CachedArtifact {
 
 model AgentRun {
   id              String          @id @default(uuid())
+  userId          String?
   ipHash          String
   prompt          String
   status          String          @default("queued")
@@ -159,9 +160,11 @@ model AgentRun {
   error           String?
   createdAt       DateTime        @default(now())
   finishedAt      DateTime?
+  user            User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   calls           AgentToolCall[]
 
   @@index([ipHash, createdAt])
+  @@index([userId, createdAt])
 }
 
 model AgentToolCall {
@@ -189,6 +192,7 @@ model User {
   createdAt   DateTime      @default(now())
   lastLoginAt DateTime      @default(now())
   sessions    UserSession[]
+  agentRuns   AgentRun[]
 }
 
 model UserSession {

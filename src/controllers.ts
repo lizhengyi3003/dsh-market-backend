@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBody,
+  ApiCookieAuth,
   ApiOperation,
   ApiParam,
   ApiQuery,
@@ -227,9 +228,11 @@ export class AgentController {
   constructor(
     @Inject(AgentService) private readonly agent: AgentService,
     @Inject(Auth) private readonly auth: Auth,
+    @Inject(IdentityService) private readonly identity: IdentityService,
   ) {}
 
   @Post('runs')
+  @ApiCookieAuth('dsh_user')
   @ApiBody({
     schema: {
       type: 'object',
@@ -246,18 +249,21 @@ export class AgentController {
       },
     },
   })
-  create(@Body() body: unknown, @Req() request: FastifyRequest) {
+  async create(@Body() body: unknown, @Req() request: FastifyRequest) {
     this.auth.checkOrigin(request);
+    const user = await this.identity.requireUser(request);
     const {prompt, ...options} = agentOptionsSchema
       .extend({prompt: z.string()})
       .strict()
       .parse(body);
-    return this.agent.create(prompt, request.ip, options);
+    return this.agent.create(prompt, request.ip, user.id, options);
   }
 
   @Get('runs/:id')
-  get(@Param('id') id: string) {
-    return this.agent.get(id);
+  @ApiCookieAuth('dsh_user')
+  async get(@Param('id') id: string, @Req() request: FastifyRequest) {
+    const user = await this.identity.requireUser(request);
+    return this.agent.get(id, user.id);
   }
 }
 
