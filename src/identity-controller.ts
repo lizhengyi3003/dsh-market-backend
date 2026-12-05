@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBody,
+  ApiCookieAuth,
   ApiOperation,
   ApiParam,
   ApiQuery,
@@ -203,10 +204,11 @@ export class IdentityController {
   }
 
   @Get('admin/users')
+  @ApiCookieAuth('dsh_admin')
   @ApiQuery({name: 'page', required: false, type: Number})
   @ApiQuery({name: 'email', required: false})
   async users(@Query() query: unknown, @Req() request: FastifyRequest) {
-    await this.auth.require(request);
+    await this.auth.require(request, 'users.manage');
     const {page, email} = z
       .object({
         page: z.coerce.number().int().min(1).max(100000).default(1),
@@ -217,12 +219,15 @@ export class IdentityController {
   }
 
   @Post('admin/users/:id/role')
+  @ApiCookieAuth('dsh_admin')
   @ApiParam({name: 'id', format: 'uuid'})
   @ApiBody({
     schema: {
       type: 'object',
       required: ['role'],
-      properties: {role: {type: 'string', enum: ['user', 'admin']}},
+      properties: {
+        role: {type: 'string', enum: ['user', 'operator', 'auditor', 'admin']},
+      },
     },
   })
   async role(
@@ -230,11 +235,14 @@ export class IdentityController {
     @Body() body: unknown,
     @Req() request: FastifyRequest,
   ) {
-    await this.auth.require(request);
+    const principal = await this.auth.require(request, 'users.manage');
     return this.identity.setRole(
       z.uuid().parse(id),
-      z.strictObject({role: z.enum(['user', 'admin'])}).parse(body).role,
+      z
+        .strictObject({role: z.enum(['user', 'admin', 'operator', 'auditor'])})
+        .parse(body).role,
       request.cookies.dsh_admin || '',
+      principal.userId,
     );
   }
 }

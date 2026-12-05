@@ -180,20 +180,26 @@ model AgentToolCall {
 
 model AdminSession {
   tokenHash String   @id
+  userId    String?
   expiresAt DateTime
   createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model User {
-  id          String        @id @default(uuid())
-  email       String        @unique
-  passwordHash String?      @db.Text
-  role        String        @default("user")
-  verifiedAt  DateTime
-  createdAt   DateTime      @default(now())
-  lastLoginAt DateTime      @default(now())
-  sessions    UserSession[]
-  agentRuns   AgentRun[]
+  id            String         @id @default(uuid())
+  email         String         @unique
+  passwordHash  String?        @db.Text
+  role          String         @default("user")
+  verifiedAt    DateTime
+  createdAt     DateTime       @default(now())
+  lastLoginAt   DateTime       @default(now())
+  sessions      UserSession[]
+  adminSessions AdminSession[]
+  agentRuns     AgentRun[]
+  auditLogs     AuditLog[]
 }
 
 model UserSession {
@@ -223,11 +229,11 @@ model EmailChallenge {
 }
 
 model CaptchaProof {
-  keyHash     String    @id
-  ipHash      String
-  expiresAt   DateTime
-  consumedAt  DateTime?
-  createdAt   DateTime  @default(now())
+  keyHash    String    @id
+  ipHash     String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
 
   @@index([expiresAt])
 }
@@ -243,7 +249,13 @@ model AuthAttempt {
 
 model AuditLog {
   id        String   @id @default(uuid())
+  actorId   String?
   action    String
   target    String?
+  outcome   String   @default("success")
   createdAt DateTime @default(now())
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
 }

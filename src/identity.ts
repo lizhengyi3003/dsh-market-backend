@@ -22,6 +22,7 @@ import {EmailService} from './email.js';
 import {config} from './config.js';
 import {Auth} from './auth.js';
 import {BehaviorCaptchaService} from './captcha.js';
+import {permissionsForRole} from './permissions.js';
 
 const hash = (value: string) =>
   createHash('sha256').update(value).digest('hex');
@@ -97,7 +98,9 @@ export class IdentityService {
       emailAvailable: this.email.available(),
       captchaAvailable: config.CAPTCHA_ENABLED,
       adminEmailRequired:
-        (await this.db.user.count({where: {role: 'admin'}})) > 0,
+        (await this.db.user.count({
+          where: {role: {in: ['admin', 'operator', 'auditor']}},
+        })) > 0,
     };
   }
 
@@ -137,11 +140,21 @@ export class IdentityService {
     password?: string,
     captchaKey = '',
   ) {
+    let captchaProofConsumed = false;
     if (purpose === 'admin') {
-      this.auth.verifyPassword(password || '');
+      if (!(await this.checkLoginBuckets(email, ip)))
+        throw new HttpException('登录尝试过多，请 15 分钟后重试。', 429);
+      await this.consumeCaptchaProof(captchaKey, ip);
+      captchaProofConsumed = true;
       const user = await this.db.user.findUnique({where: {email}});
-      if (user?.role !== 'admin')
+      const matches = await verifyUserPassword(
+        password || '',
+        user?.passwordHash ?? null,
+      );
+      if (!permissionsForRole(user?.role || '').length || !matches) {
+        await this.recordFailedLogin(email, ip);
         throw new UnauthorizedException('该邮箱无法用于管理员登录。');
+      }
     } else {
       const existing = await this.db.user.findUnique({where: {email}});
       if (purpose === 'register' && existing)
@@ -159,19 +172,21 @@ export class IdentityService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`otp-ip:${ipHash}`}))`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`otp-email:${email}`}))`;
       const now = new Date();
-      const proof = await tx.captchaProof.updateMany({
-        where: {
-          keyHash: hash(captchaKey),
-          ipHash: digest(`captcha-ip:${ip}`),
-          consumedAt: null,
-          expiresAt: {gt: now},
-        },
-        data: {consumedAt: now},
-      });
-      if (proof.count !== 1)
-        throw new UnauthorizedException(
-          '请先完成通用安全验证，再获取邮箱验证码。',
-        );
+      if (!captchaProofConsumed) {
+        const proof = await tx.captchaProof.updateMany({
+          where: {
+            keyHash: hash(captchaKey),
+            ipHash: digest(`captcha-ip:${ip}`),
+            consumedAt: null,
+            expiresAt: {gt: now},
+          },
+          data: {consumedAt: now},
+        });
+        if (proof.count !== 1)
+          throw new UnauthorizedException(
+            '请先完成通用安全验证，再获取邮箱验证码。',
+          );
+      }
       const latest = await tx.emailChallenge.findFirst({
         where: {email, purpose},
         orderBy: {createdAt: 'desc'},
@@ -225,6 +240,22 @@ export class IdentityService {
       throw error;
     }
     return {challengeId: challenge.id, expiresIn: 600, retryAfter: 60};
+  }
+
+  private async consumeCaptchaProof(captchaKey: string, ip: string) {
+    const result = await this.db.captchaProof.updateMany({
+      where: {
+        keyHash: hash(captchaKey),
+        ipHash: digest(`captcha-ip:${ip}`),
+        consumedAt: null,
+        expiresAt: {gt: new Date()},
+      },
+      data: {consumedAt: new Date()},
+    });
+    if (result.count !== 1)
+      throw new UnauthorizedException(
+        '请先完成通用安全验证，再获取邮箱验证码。',
+      );
   }
 
   private async consumeChallenge(
@@ -409,6 +440,7 @@ export class IdentityService {
         data: {passwordHash, lastLoginAt: new Date()},
       });
       await tx.userSession.deleteMany({where: {userId: updated.id}});
+      await tx.adminSession.deleteMany({where: {userId: updated.id}});
       return updated;
     });
     if (!user)
@@ -452,26 +484,67 @@ export class IdentityService {
   }
 
   async adminLogin(
+    email: string | undefined,
     password: string,
     input: CodeInput | undefined,
+    ip: string,
     reply: FastifyReply,
   ) {
-    this.auth.verifyPassword(password);
+    if ((await this.db.user.count({where: {role: 'admin'}})) === 0) {
+      this.auth.verifyPassword(password);
+      const bootstrap = await this.db.$transaction(async tx => {
+        if ((await tx.user.count({where: {role: 'admin'}})) > 0) return null;
+        await tx.auditLog.create({data: {action: 'admin.bootstrap.start'}});
+        return this.auth.createSession(tx);
+      });
+      if (!bootstrap)
+        throw new UnauthorizedException(
+          '管理员初始化已完成，请使用管理员账户登录。',
+        );
+      return this.auth.setSessionCookie(reply, bootstrap);
+    }
+    if (!email || !input)
+      throw new UnauthorizedException('管理员登录需要邮箱、密码和邮箱验证码。');
+    if (!(await this.checkLoginBuckets(email, ip)))
+      throw new HttpException('登录尝试过多，请 15 分钟后重试。', 429);
+    const candidate = await this.db.user.findUnique({where: {email}});
+    const passwordMatches = await verifyUserPassword(
+      password,
+      candidate?.passwordHash ?? null,
+    );
+    if (!permissionsForRole(candidate?.role || '').length || !passwordMatches) {
+      await this.recordFailedLogin(email, ip);
+      throw new UnauthorizedException('邮箱或密码不正确。');
+    }
     const token = await this.db.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('user-role-management'))`;
-      if ((await tx.user.count({where: {role: 'admin'}})) > 0) {
-        if (!input)
-          throw new UnauthorizedException('请同时提供管理员邮箱验证码。');
-        const user = await tx.user.findUnique({where: {email: input.email}});
-        if (user?.role !== 'admin')
-          throw new UnauthorizedException('该邮箱无法用于管理员登录。');
-        if (!(await this.consumeChallenge(tx, input, 'admin'))) return null;
-        await tx.user.update({
-          where: {id: user.id},
-          data: {lastLoginAt: new Date()},
-        });
-      }
-      return this.auth.createSession(tx);
+      const user = await tx.user.findUnique({where: {email}});
+      if (
+        !user ||
+        !candidate ||
+        !permissionsForRole(user.role).length ||
+        user.id !== candidate.id
+      )
+        return null;
+      if (!(await this.consumeChallenge(tx, input, 'admin'))) return null;
+      await tx.authAttempt.deleteMany({
+        where: {
+          keyHash: {
+            in: [
+              digest(`user-login-email:${email}`),
+              digest(`user-login-ip:${ip}`),
+            ],
+          },
+        },
+      });
+      await tx.user.update({
+        where: {id: user.id},
+        data: {lastLoginAt: new Date()},
+      });
+      await tx.auditLog.create({
+        data: {actorId: user.id, action: 'admin.login', target: user.id},
+      });
+      return this.auth.createSession(tx, user.id);
     });
     if (!token)
       throw new UnauthorizedException('验证码不正确、已过期或已使用。');
@@ -502,22 +575,38 @@ export class IdentityService {
     return {items, total, page, pages: Math.ceil(total / 20)};
   }
 
-  async setRole(id: string, role: 'user' | 'admin', token: string) {
-    if (role === 'admin' && !this.email.available())
+  async setRole(
+    id: string,
+    role: 'user' | 'admin' | 'operator' | 'auditor',
+    token: string,
+    actorId: string | null,
+  ) {
+    if (role !== 'user' && !this.email.available())
       throw new BadRequestException('请先配置邮件服务。');
     return this.db.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('user-role-management'))`;
       const session = await tx.adminSession.findUnique({
         where: {tokenHash: hash(token)},
+        include: {user: {select: {role: true}}},
       });
-      if (!session || session.expiresAt.getTime() <= Date.now())
+      const bootstrap =
+        session &&
+        !session.userId &&
+        (await tx.user.count({where: {role: 'admin'}})) === 0;
+      if (
+        !session ||
+        session.expiresAt.getTime() <= Date.now() ||
+        (bootstrap
+          ? role !== 'admin'
+          : session.user?.role !== 'admin' || session.userId !== actorId)
+      )
         throw new UnauthorizedException('管理员会话已失效，请重新登录。');
       const user = await tx.user.findUnique({where: {id}});
       if (!user)
         throw new BadRequestException('用户不存在，请先完成邮箱注册。');
       if (
         user.role === 'admin' &&
-        role === 'user' &&
+        role !== 'admin' &&
         (await tx.user.count({where: {role: 'admin'}})) <= 1
       )
         throw new ForbiddenException('至少保留一位管理员。');
@@ -526,10 +615,30 @@ export class IdentityService {
         // Role changes invalidate existing administrator sessions immediately.
         await tx.adminSession.deleteMany();
         await tx.auditLog.create({
-          data: {action: `user.role.${role}`, target: id},
+          data: {actorId, action: `user.role.${role}`, target: id},
         });
       }
       return {id, role};
     });
+  }
+
+  async audit(page = 1) {
+    const [items, total] = await this.db.$transaction([
+      this.db.auditLog.findMany({
+        orderBy: {createdAt: 'desc'},
+        skip: (page - 1) * 50,
+        take: 50,
+        select: {
+          id: true,
+          action: true,
+          target: true,
+          outcome: true,
+          createdAt: true,
+          actor: {select: {id: true, email: true}},
+        },
+      }),
+      this.db.auditLog.count(),
+    ]);
+    return {items, total, page, pages: Math.ceil(total / 50)};
   }
 }

@@ -115,13 +115,50 @@
         "tags": ["Catalog"]
       },
       "post": {
-        "operationId": "AdminController_source",
+        "operationId": "AdminController_source[0]",
         "parameters": [],
         "responses": {
           "201": {
             "description": ""
           }
         },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/admin/sources": {
+      "get": {
+        "operationId": "CatalogController_adminSources",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
+        "tags": ["Catalog"]
+      },
+      "post": {
+        "operationId": "AdminController_source[1]",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
         "tags": ["Administration"]
       }
     },
@@ -187,6 +224,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
         "tags": ["Administration"]
       }
     },
@@ -204,7 +246,7 @@
     },
     "/api/v1/sync": {
       "post": {
-        "operationId": "AdminController_trigger",
+        "operationId": "AdminController_trigger[0]",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -232,12 +274,55 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/admin/sync": {
+      "post": {
+        "operationId": "AdminController_trigger[1]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["source_id"],
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": ["full", "incremental"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
         "tags": ["Administration"]
       }
     },
     "/api/v1/sync/status": {
       "get": {
-        "operationId": "AdminController_status",
+        "operationId": "AdminController_status[0]",
         "parameters": [
           {
             "name": "task_id",
@@ -257,36 +342,139 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/admin/sync/status": {
+      "get": {
+        "operationId": "AdminController_status[1]",
+        "parameters": [
+          {
+            "name": "task_id",
+            "required": false,
+            "in": "query",
+            "schema": {}
+          },
+          {
+            "name": "source_id",
+            "required": false,
+            "in": "query",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
         "tags": ["Administration"]
       }
     },
     "/api/v1/sync/{id}/resume": {
       "post": {
-        "operationId": "AdminController_resume",
+        "operationId": "AdminController_resume[0]",
         "parameters": [],
         "responses": {
           "201": {
             "description": ""
           }
         },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/admin/sync/{id}/resume": {
+      "post": {
+        "operationId": "AdminController_resume[1]",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
         "tags": ["Administration"]
       }
     },
     "/api/v1/cache": {
       "get": {
-        "operationId": "AdminController_listCache",
+        "operationId": "AdminController_listCache[0]",
         "parameters": [],
         "responses": {
           "200": {
             "description": ""
           }
         },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/admin/cache": {
+      "get": {
+        "operationId": "AdminController_listCache[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/admin/cache/versions": {
+      "get": {
+        "operationId": "AdminController_cacheCandidates",
+        "parameters": [
+          {
+            "name": "keyword",
+            "required": true,
+            "in": "query",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
         "tags": ["Administration"]
       }
     },
     "/api/v1/cache/jobs": {
       "post": {
-        "operationId": "AdminController_cacheJob",
+        "operationId": "AdminController_cacheJob[0]",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -310,18 +498,105 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/admin/cache/jobs": {
+      "post": {
+        "operationId": "AdminController_cacheJob[1]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["version_id"],
+                "properties": {
+                  "version_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
         "tags": ["Administration"]
       }
     },
     "/api/v1/cache/{id}": {
       "delete": {
-        "operationId": "AdminController_removeCache",
+        "operationId": "AdminController_removeCache[0]",
         "parameters": [],
         "responses": {
           "200": {
             "description": ""
           }
         },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/admin/cache/{id}": {
+      "delete": {
+        "operationId": "AdminController_removeCache[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
+        "tags": ["Administration"]
+      }
+    },
+    "/api/v1/admin/audit": {
+      "get": {
+        "operationId": "AdminController_audit",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
         "tags": ["Administration"]
       }
     },
@@ -722,6 +997,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
         "tags": ["Identity"]
       }
     },
@@ -748,7 +1028,7 @@
                 "properties": {
                   "role": {
                     "type": "string",
-                    "enum": ["user", "admin"]
+                    "enum": ["user", "operator", "auditor", "admin"]
                   }
                 }
               }
@@ -760,6 +1040,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "dsh_admin": []
+          }
+        ],
         "tags": ["Identity"]
       }
     }

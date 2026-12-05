@@ -37,7 +37,7 @@ export class SyncService {
     @Inject(Queue) private readonly queue: Queue,
   ) {}
 
-  async trigger(input: unknown) {
+  async trigger(input: unknown, actorId: string | null = null) {
     const q = syncInput.parse(input);
     const source = await this.db.source.findUnique({where: {id: q.source_id}});
     if (!source?.enabled)
@@ -56,7 +56,7 @@ export class SyncService {
     if (!row.deduplicated) {
       await this.queue.send('sync', row.id);
       await this.db.auditLog.create({
-        data: {action: 'sync.trigger', target: row.id},
+        data: {actorId, action: 'sync.trigger', target: row.id},
       });
     }
     return row;
@@ -84,7 +84,7 @@ export class SyncService {
     };
   }
 
-  async resume(id: string) {
+  async resume(id: string, actorId: string | null = null) {
     z.uuid().parse(id);
     const row = await this.db.syncRecord.findUnique({where: {id}});
     if (!row) throw new NotFoundException('同步任务不存在。');
@@ -102,6 +102,9 @@ export class SyncService {
       });
     });
     await this.queue.send('sync', id);
+    await this.db.auditLog.create({
+      data: {actorId, action: 'sync.resume', target: id},
+    });
     return {id, status: 'queued'};
   }
 

@@ -66,7 +66,7 @@ export class CacheService {
     return join(dataDir, 'artifacts', `${id}${partial ? '.part' : '.tgz'}`);
   }
 
-  async request(versionId: string) {
+  async request(versionId: string, actorId: string | null = null) {
     z.uuid().parse(versionId);
     const version = await this.db.pluginVersion.findFirst({
       where: {id: versionId, active: true},
@@ -90,6 +90,9 @@ export class CacheService {
     });
     if (artifact.status === 'ready') return {...artifact, cacheHit: true};
     await this.queue.send('cache', artifact.id);
+    await this.db.auditLog.create({
+      data: {actorId, action: 'cache.request', target: artifact.id},
+    });
     return {...artifact, cacheHit: false};
   }
 
@@ -250,7 +253,32 @@ export class CacheService {
     };
   }
 
-  async remove(id: string): Promise<void> {
+  async candidates(keyword: string) {
+    const query = z.string().trim().min(1).max(120).parse(keyword);
+    const versions = await this.db.pluginVersion.findMany({
+      where: {
+        active: true,
+        plugin: {
+          active: true,
+          OR: [
+            {title: {contains: query, mode: 'insensitive'}},
+            {packageName: {contains: query, mode: 'insensitive'}},
+          ],
+        },
+        installSource: {path: ['type'], equals: 'npm'},
+      },
+      orderBy: [{publishedAt: 'desc'}, {version: 'desc'}],
+      take: 50,
+      select: {
+        id: true,
+        version: true,
+        plugin: {select: {id: true, title: true, packageName: true}},
+      },
+    });
+    return {items: versions};
+  }
+
+  async remove(id: string, actorId: string | null = null): Promise<void> {
     z.uuid().parse(id);
     const row = await this.db.cachedArtifact.findUnique({where: {id}});
     if (!row) throw new NotFoundException('缓存不存在。');
@@ -265,6 +293,9 @@ export class CacheService {
       unlink(this.path(id)).catch(() => {}),
       unlink(this.path(id, true)).catch(() => {}),
     ]);
+    await this.db.auditLog.create({
+      data: {actorId, action: 'cache.remove', target: id},
+    });
   }
 
   async evict(incoming: number, exclude: string): Promise<void> {

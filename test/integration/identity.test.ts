@@ -38,10 +38,11 @@ const reply = () =>
 const hash = (value: string) =>
   createHash('sha256').update(value).digest('hex');
 const adminToken = 'integration-admin-session-token';
-async function adminSession() {
+async function adminSession(userId: string | null = null) {
   await db.adminSession.create({
     data: {
       tokenHash: hash(adminToken),
+      userId,
       expiresAt: new Date(Date.now() + 60000),
     },
   });
@@ -49,6 +50,7 @@ async function adminSession() {
 async function challenge(
   email = 'user@example.com',
   purpose: 'register' | 'reset' | 'admin' = 'register',
+  password = config.ADMIN_PASSWORD,
 ) {
   const ip = '192.0.2.10';
   const captchaKey = `test-captcha-${randomUUID()}`;
@@ -57,7 +59,7 @@ async function challenge(
     email,
     purpose,
     ip,
-    config.ADMIN_PASSWORD,
+    password,
     captchaKey,
   );
   const code = mail.sendCode.mock.calls.at(-1)![1] as string;
@@ -106,10 +108,22 @@ describe('Email identity and administrator boundaries', () => {
 
   it('keeps existing password login available until a verified administrator is assigned', async () => {
     await expect(
-      identity.adminLogin(config.ADMIN_PASSWORD, undefined, reply()),
+      identity.adminLogin(
+        undefined,
+        config.ADMIN_PASSWORD,
+        undefined,
+        '192.0.2.10',
+        reply(),
+      ),
     ).resolves.toEqual({authenticated: true});
     await expect(
-      identity.adminLogin('incorrect-password', undefined, reply()),
+      identity.adminLogin(
+        undefined,
+        'incorrect-password',
+        undefined,
+        '192.0.2.10',
+        reply(),
+      ),
     ).rejects.toThrow();
   });
   it('registers verified users with a password, hashes OTPs and issues HttpOnly sessions', async () => {
@@ -209,23 +223,79 @@ describe('Email identity and administrator boundaries', () => {
       )
     ).user;
     await adminSession();
-    await identity.setRole(user.id, 'admin', adminToken);
+    await identity.setRole(user.id, 'admin', adminToken, null);
     expect(await db.adminSession.count()).toBe(0);
     await expect(
-      identity.adminLogin(config.ADMIN_PASSWORD, undefined, reply()),
+      identity.adminLogin(
+        user.email,
+        'a-strong-test-password',
+        undefined,
+        '192.0.2.10',
+        reply(),
+      ),
     ).rejects.toThrow();
+    const oneUseCaptcha = `admin-captcha-${randomUUID()}`;
+    await identity.checkCaptcha(
+      {captchaKey: oneUseCaptcha, x: 20, y: 30},
+      '192.0.2.10',
+    );
+    await expect(
+      identity.requestCode(
+        user.email,
+        'admin',
+        '192.0.2.10',
+        'incorrect-password',
+        oneUseCaptcha,
+      ),
+    ).rejects.toThrow();
+    await expect(
+      db.captchaProof.findUniqueOrThrow({
+        where: {keyHash: hash(oneUseCaptcha)},
+      }),
+    ).resolves.toMatchObject({consumedAt: expect.any(Date)});
+    await expect(
+      identity.requestCode(
+        user.email,
+        'admin',
+        '192.0.2.10',
+        'a-strong-test-password',
+        oneUseCaptcha,
+      ),
+    ).rejects.toThrow('请先完成通用安全验证');
     await db.emailChallenge.updateMany({
       data: {createdAt: new Date(Date.now() - 61000)},
     });
-    const input = await challenge(user.email, 'admin');
+    const input = await challenge(
+      user.email,
+      'admin',
+      'a-strong-test-password',
+    );
     await expect(
-      identity.adminLogin('incorrect-password', input, reply()),
+      identity.adminLogin(
+        user.email,
+        'incorrect-password',
+        input,
+        '192.0.2.10',
+        reply(),
+      ),
     ).rejects.toThrow();
     await expect(
-      identity.adminLogin(config.ADMIN_PASSWORD, input, reply()),
+      identity.adminLogin(
+        user.email,
+        'a-strong-test-password',
+        input,
+        '192.0.2.10',
+        reply(),
+      ),
     ).resolves.toEqual({authenticated: true});
     await expect(
-      identity.adminLogin(config.ADMIN_PASSWORD, input, reply()),
+      identity.adminLogin(
+        user.email,
+        'a-strong-test-password',
+        input,
+        '192.0.2.10',
+        reply(),
+      ),
     ).rejects.toThrow();
   });
   it('never permits ordinary users to request administrator OTPs or manage roles', async () => {
@@ -246,7 +316,7 @@ describe('Email identity and administrator boundaries', () => {
       ),
     ).rejects.toThrow();
     await expect(
-      identity.setRole(user.id, 'admin', 'ordinary-user-token'),
+      identity.setRole(user.id, 'admin', 'ordinary-user-token', user.id),
     ).rejects.toThrow();
     expect((await db.user.findUniqueOrThrow({where: {id: user.id}})).role).toBe(
       'user',
@@ -256,12 +326,12 @@ describe('Email identity and administrator boundaries', () => {
     const user = await db.user.create({
       data: {email: 'admin@example.com', role: 'admin', verifiedAt: new Date()},
     });
-    await adminSession();
-    await expect(identity.setRole(user.id, 'user', adminToken)).rejects.toThrow(
-      '至少保留一位管理员',
-    );
+    await adminSession(user.id);
     await expect(
-      identity.setRole(user.id, 'admin', 'stale-token'),
+      identity.setRole(user.id, 'user', adminToken, null),
+    ).rejects.toThrow('至少保留一位管理员');
+    await expect(
+      identity.setRole(user.id, 'admin', 'stale-token', null),
     ).rejects.toThrow();
   });
   it('invalidates the challenge if the email provider fails', async () => {

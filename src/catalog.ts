@@ -71,7 +71,17 @@ export class Catalog {
         compatible[0] ||
         ordered[0];
       return {
-        ...row,
+        id: row.id,
+        packageName: row.packageName,
+        title: row.title,
+        description: row.description,
+        author: row.author,
+        homepage: row.homepage,
+        repository: row.repository,
+        tags: row.tags,
+        category: row.category,
+        lastSyncedAt: row.lastSyncedAt,
+        source: row.source,
         latestVersion: latest
           ? {...latest, compatibility: compatibility(latest.dshEngine)}
           : null,
@@ -92,9 +102,40 @@ export class Catalog {
     z.uuid().parse(id);
     const row = await this.db.plugin.findFirst({
       where: {id, active: true},
-      include: {
-        source: true,
-        versions: {where: {active: true}, include: {artifact: true}},
+      select: {
+        id: true,
+        packageName: true,
+        title: true,
+        description: true,
+        author: true,
+        homepage: true,
+        repository: true,
+        tags: true,
+        category: true,
+        lastSyncedAt: true,
+        source: {
+          select: {id: true, name: true, url: true, lastSuccessfulAt: true},
+        },
+        versions: {
+          where: {active: true},
+          select: {
+            id: true,
+            version: true,
+            publishedAt: true,
+            installSource: true,
+            dshEngine: true,
+            integrity: true,
+            artifact: {
+              select: {
+                id: true,
+                status: true,
+                expectedHash: true,
+                actualHash: true,
+                size: true,
+              },
+            },
+          },
+        },
       },
     });
     if (!row) throw new NotFoundException('插件不存在或已从来源撤下。');
@@ -114,17 +155,51 @@ export class Catalog {
   }
 
   async sources() {
-    return this.db.source.findMany({
+    const sources = await this.db.source.findMany({
+      where: {enabled: true},
       orderBy: [{priority: 'asc'}, {name: 'asc'}],
       include: {
         _count: {select: {plugins: {where: {active: true}}}},
-        syncs: {orderBy: {createdAt: 'desc'}, take: 1},
       },
     });
+    return sources.map(source => ({
+      id: source.id,
+      name: source.name,
+      url: source.url,
+      kind: source.kind,
+      lastSuccessfulAt: source.lastSuccessfulAt,
+      pluginCount: source._count.plugins,
+    }));
+  }
+
+  async adminSources() {
+    const sources = await this.db.source.findMany({
+      orderBy: [{priority: 'asc'}, {name: 'asc'}],
+      include: {
+        _count: {select: {plugins: {where: {active: true}}}},
+        syncs: {
+          orderBy: {createdAt: 'desc'},
+          take: 1,
+          select: {id: true, status: true, createdAt: true, finishedAt: true},
+        },
+      },
+    });
+    return sources.map(source => ({
+      id: source.id,
+      name: source.name,
+      url: source.url,
+      kind: source.kind,
+      enabled: source.enabled,
+      priority: source.priority,
+      maxEntries: source.maxEntries,
+      lastSuccessfulAt: source.lastSuccessfulAt,
+      _count: {plugins: source._count.plugins},
+      syncs: source.syncs,
+    }));
   }
 
   async stats() {
-    const [plugins, versions, sources, lastSync, cache] = await Promise.all([
+    const [plugins, versions, sources, lastSync] = await Promise.all([
       this.db.plugin.count({where: {active: true}}),
       this.db.pluginVersion.count({
         where: {active: true, plugin: {active: true}},
@@ -135,15 +210,12 @@ export class Catalog {
         orderBy: {finishedAt: 'desc'},
         select: {finishedAt: true},
       }),
-      this.db.cachedArtifact.aggregate({_sum: {size: true, hits: true}}),
     ]);
     return {
       plugins,
       versions,
       sources,
       lastSuccessfulAt: lastSync?.finishedAt || null,
-      cachedBytes: cache._sum.size || 0n,
-      cacheHits: cache._sum.hits || 0,
       dshVersion: DSH_VERSION,
       indexFormat: 1,
     };

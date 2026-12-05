@@ -8,4 +8,6 @@
 
 Go 验证码只通过 API 代理，答案坐标不暴露给浏览器。行为验证证明绑定 IP，5 分钟有效且一次消费。邮件验证码用途隔离，10 分钟有效，最多五次验证失败。密码使用随机盐 scrypt。密码重置撤销已有用户会话。模型子进程无法获得数据库凭据或管理工具。
 
+公开市场使用独立字段白名单；来源、同步、缓存、用户角色和审计 API 位于 `/api/v1/admin/*`，请求按集中权限表验证。管理员、运营人员和审计员拥有不同授权集合。管理 Cookie 绑定用户账号，角色或密码变更会撤销会话；管理写操作保留操作者与目标的审计记录。
+
 [后端完整设计](https://github.com/lizhengyi3003/dsh-market-backend/blob/main/docs/ARCHITECTURE.md) · [本仓库贡献规范](https://github.com/lizhengyi3003/dsh-market-backend/blob/main/CONTRIBUTING.md)

@@ -53,11 +53,13 @@ API 默认端口 4311；前端开发端口 4300。`PUBLIC_URL` 必须等于浏�
 
 `GET /api/v1/plugins` 支持 `keyword`（名称/描述/包名、不区分大小写）、`tag`、`source_id`、`page`（默认 1）、`page_size`（默认 12、最大 100）和 `sort=name|synced|relevance`；relevance 当前兼容为最近同步排序，界面只提供已实现的名称和时间排序。返回 `items,total,page,pageSize,pages`，稳定排序含 ID。
 
-`GET /api/v1/plugins/:id` 返回关联版本与来源；`/versions` 单独查询版本。`GET /api/v1/tags`、`/sources`、`/stats` 提供筛选数据与概况。
+`GET /api/v1/plugins/:id` 返回明确筛选的公开版本与来源，不包含上游请求游标、缓存错误、上游 tarball URL 或内部存储路径。`/versions` 单独查询版本。`GET /api/v1/tags`、`/sources`、`/stats` 提供筛选数据与公开概况。公开来源仅返回已启用来源的名称、地址、类型、插件数量和最近更新时间；公开统计不含缓存容量与命中记录。
 
-管理员 `POST /api/v1/auth/login` 后通过 HttpOnly Cookie 调用 `POST /api/v1/sync`（`source_id,mode`）、`POST /api/v1/sync/:id/resume`、`POST /api/v1/sources` 和缓存写接口。`GET /api/v1/sync/status` 默认最近 40 条，可按 `source_id` 或 `task_id` 查询。页面每 2 秒轮询真实任务状态。
+管理会话通过 `POST /api/v1/auth/login` 创建 HttpOnly Cookie，绑定到具体用户账号，并要求账号密码与邮箱验证码。首次安装期间，部署引导密码只用于创建一次性初始化会话；设置首位管理员后该会话失效。后台 API 统一位于 `/api/v1/admin/*`：`GET|POST /admin/sources`、`GET /admin/sync/status`、`POST /admin/sync`、`POST /admin/sync/:id/resume`、`GET /admin/cache`、`GET /admin/cache/versions?keyword=...`、`POST /admin/cache/jobs`、`DELETE /admin/cache/:id`、`GET /admin/users` 与 `GET /admin/audit`。旧版无前缀任务和缓存路径仍执行同一权限校验，以兼容滚动发布。
 
-`GET /api/v1/cache` 返回校验/续传状态；`POST /api/v1/cache/jobs` 传 `version_id`。缓存仅覆盖少量真实 npm 包；Git 版本继续使用固定提交。`/marketplace.json?mirror=1` 只把已验证版本改为本站 `/npm` registry，元数据中 tarball 指向已验证本地文件；不可用版本保留上游地址。
+权限名集中定义为 `sources.read/manage`、`sync.read/run`、`cache.read/manage`、`users.manage` 和 `audit.read`。管理员拥有全部权限；运营人员可读写同步与缓存；只读审计员可以查看来源、任务、缓存及审计记录。后端每次请求重新验证账号角色和所需权限，前端隐藏入口不作为授权。管理会话角色或密码变更后会撤销。
+
+`GET /api/v1/admin/cache` 返回校验/续传状态；`POST /api/v1/admin/cache/jobs` 传 `version_id`。缓存仅覆盖少量真实 npm 包；Git 版本继续使用固定提交。`/marketplace.json?mirror=1` 只把已验证版本改为本站 `/npm` registry，元数据中 tarball 指向已验证本地文件；不可用版本保留上游地址。
 
 使用助手前需在 `/account` 验证邮箱登录。`POST /api/v1/agent/runs` 与 `GET /api/v1/agent/runs/:id` 均要求有效的普通用户会话；任务归属于创建者，其他账户无法读取回答和工具轨迹。提交 `prompt` 时可选 `webSearch`、`fast`（默认 false）及 `reasoningEffort=low|medium|high|xhigh`（默认 low）；读取结果会返回实际 `serviceTier`、网页 `sources` 和工具轨迹。真实提供方为星驰 API 的 `gpt-6.1-sol`。该服务禁止脚本直接请求，默认 `AGENT_TRANSPORT=dsh` 通过真实 DSH 运行时调用；不伪装客户端。密钥使用环境变量，不写入 profile。无匹配、缺兼容信息和工具失败均保留真实结果。
 
@@ -86,7 +88,7 @@ API 默认端口 4311；前端开发端口 4300。`PUBLIC_URL` 必须等于浏�
 
 `/account` 注册使用邮箱验证码并要求设置至少 12 位密码；常规登录只使用邮箱与密码。遗留的无密码账户可以用邮箱验证码设置新密码，密码重置会注销该账户的现有会话。所有用户/管理员邮件验证码发送前都必须通过位于独立内部 Docker 网络的 Go 通用滑块验证码；答案只在服务端验证，证明绑定 IP、5 分钟有效且一次一用。密码使用带随机盐的 scrypt，登录失败按邮箱与来源 IP 计数并暂时锁定。生产环境的 `go-captcha-service` 继续由原项目管理，DSH 通过 `dsh-common-captcha-client` 网络别名复用，避免改变其他服务的容器名和配置。
 
-管理员先用部署时配置的密码访问 `/admin`，在用户列表中授予该已验证账户管理员角色。首次授权或后续角色变更会注销现有管理员会话。设置首位管理员后，管理登录需要密码和该管理员邮箱的验证码。
+首次设置访问 `/admin/login`，用部署引导密码进入只允许分配首位管理员的临时会话。先在 `/account` 创建并验证自己的邮箱账号，再进入 `/admin/users` 授予该账号管理员角色，临时会话随即撤销。此后使用个人邮箱、账号密码和邮箱验证码登录。角色可分为普通用户、管理员、运营人员和只读审计员；审计记录保存操作者、操作、目标、结果和时间。首次引导没有账号操作者时会明确显示为“首次设置”。管理员引导密码不用于日常登录。
 
 ## 验证
 

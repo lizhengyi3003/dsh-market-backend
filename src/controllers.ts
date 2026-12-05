@@ -38,7 +38,10 @@ import {codeInput} from './identity-controller.js';
 @ApiTags('Catalog')
 @Controller('api/v1')
 export class CatalogController {
-  constructor(@Inject(Catalog) private readonly catalog: Catalog) {}
+  constructor(
+    @Inject(Catalog) private readonly catalog: Catalog,
+    @Inject(Auth) private readonly auth: Auth,
+  ) {}
 
   @Get('plugins')
   @ApiOperation({summary: 'Query the persistent local catalog'})
@@ -75,6 +78,13 @@ export class CatalogController {
   @Get('sources')
   sources() {
     return this.catalog.sources();
+  }
+
+  @Get('admin/sources')
+  @ApiCookieAuth('dsh_admin')
+  async adminSources(@Req() request: FastifyRequest) {
+    await this.auth.require(request, 'sources.read');
+    return this.catalog.adminSources();
   }
 
   @Get('stats')
@@ -117,22 +127,32 @@ export class AdminController {
     const {password, ...verification} = z
       .strictObject({
         password: z.string().max(300),
-        email: z.string().optional(),
+        email: z.string().trim().toLowerCase().max(254).optional(),
         challengeId: z.string().optional(),
         code: z.string().optional(),
       })
       .parse(body);
     return this.identity.adminLogin(
+      verification.email,
       password,
       verification.email ? codeInput.parse(verification) : undefined,
+      request.ip,
       reply,
     );
   }
 
   @Get('auth/session')
+  @ApiCookieAuth('dsh_admin')
   async session(@Req() request: FastifyRequest) {
-    await this.auth.require(request);
-    return {authenticated: true};
+    const principal = await this.auth.require(request);
+    return {
+      authenticated: true,
+      bootstrap: principal.bootstrap,
+      user: principal.userId
+        ? {id: principal.userId, email: principal.email}
+        : null,
+      permissions: principal.permissions,
+    };
   }
 
   @Post('auth/logout')
@@ -145,7 +165,8 @@ export class AdminController {
     return this.auth.logout(request, reply);
   }
 
-  @Post('sync')
+  @Post(['sync', 'admin/sync'])
+  @ApiCookieAuth('dsh_admin')
   @ApiBody({
     schema: {
       type: 'object',
@@ -157,26 +178,30 @@ export class AdminController {
     },
   })
   async trigger(@Body() body: unknown, @Req() request: FastifyRequest) {
-    await this.auth.require(request);
-    return this.sync.trigger(body);
+    const principal = await this.auth.require(request, 'sync.run');
+    return this.sync.trigger(body, principal.userId);
   }
 
-  @Get('sync/status')
+  @Get(['sync/status', 'admin/sync/status'])
+  @ApiCookieAuth('dsh_admin')
   @ApiQuery({name: 'source_id', required: false})
   @ApiQuery({name: 'task_id', required: false})
-  status(@Query() query: unknown) {
+  async status(@Query() query: unknown, @Req() request: FastifyRequest) {
+    await this.auth.require(request, 'sync.read');
     return this.sync.status(query);
   }
 
-  @Post('sync/:id/resume')
+  @Post(['sync/:id/resume', 'admin/sync/:id/resume'])
+  @ApiCookieAuth('dsh_admin')
   async resume(@Param('id') id: string, @Req() request: FastifyRequest) {
-    await this.auth.require(request);
-    return this.sync.resume(id);
+    const principal = await this.auth.require(request, 'sync.run');
+    return this.sync.resume(id, principal.userId);
   }
 
-  @Post('sources')
+  @Post(['sources', 'admin/sources'])
+  @ApiCookieAuth('dsh_admin')
   async source(@Body() body: unknown, @Req() request: FastifyRequest) {
-    await this.auth.require(request);
+    const principal = await this.auth.require(request, 'sources.manage');
     const input = z
       .object({
         name: z.string().trim().min(2).max(100),
@@ -189,17 +214,38 @@ export class AdminController {
     await validateUpstream(input.url);
     const row = await this.db.source.create({data: input});
     await this.db.auditLog.create({
-      data: {action: 'source.create', target: row.id},
+      data: {
+        actorId: principal.userId,
+        action: 'source.create',
+        target: row.id,
+      },
     });
     return row;
   }
 
-  @Get('cache')
-  listCache() {
+  @Get(['cache', 'admin/cache'])
+  @ApiCookieAuth('dsh_admin')
+  async listCache(@Req() request: FastifyRequest) {
+    await this.auth.require(request, 'cache.read');
     return this.cache.list();
   }
 
-  @Post('cache/jobs')
+  @Get('admin/cache/versions')
+  @ApiCookieAuth('dsh_admin')
+  @ApiQuery({name: 'keyword', required: true})
+  async cacheCandidates(
+    @Query() query: unknown,
+    @Req() request: FastifyRequest,
+  ) {
+    await this.auth.require(request, 'cache.manage');
+    const {keyword} = z
+      .object({keyword: z.string().trim().min(1).max(120)})
+      .parse(query);
+    return this.cache.candidates(keyword);
+  }
+
+  @Post(['cache/jobs', 'admin/cache/jobs'])
+  @ApiCookieAuth('dsh_admin')
   @ApiBody({
     schema: {
       type: 'object',
@@ -208,17 +254,30 @@ export class AdminController {
     },
   })
   async cacheJob(@Body() body: unknown, @Req() request: FastifyRequest) {
-    await this.auth.require(request);
+    const principal = await this.auth.require(request, 'cache.manage');
     return this.cache.request(
       z.object({version_id: z.uuid()}).parse(body).version_id,
+      principal.userId,
     );
   }
 
-  @Delete('cache/:id')
+  @Delete(['cache/:id', 'admin/cache/:id'])
+  @ApiCookieAuth('dsh_admin')
   async removeCache(@Param('id') id: string, @Req() request: FastifyRequest) {
-    await this.auth.require(request);
-    await this.cache.remove(id);
+    const principal = await this.auth.require(request, 'cache.manage');
+    await this.cache.remove(id, principal.userId);
     return {removed: true};
+  }
+
+  @Get('admin/audit')
+  @ApiCookieAuth('dsh_admin')
+  @ApiQuery({name: 'page', required: false, type: Number})
+  async audit(@Query() query: unknown, @Req() request: FastifyRequest) {
+    await this.auth.require(request, 'audit.read');
+    const {page} = z
+      .object({page: z.coerce.number().int().min(1).max(10000).default(1)})
+      .parse(query);
+    return this.identity.audit(page);
   }
 }
 
