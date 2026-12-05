@@ -122,6 +122,8 @@ export async function createApp(logging = true) {
     max: 150,
     timeWindow: '1 minute',
     keyGenerator: request => request.ip,
+    errorResponseBuilder: () =>
+      new HttpException('请求过于频繁，请稍后重试。', 429),
     allowList: request =>
       request.method === 'GET' ||
       request.routeOptions.url === '/api/v1/agent/runs',
