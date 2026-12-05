@@ -328,7 +328,7 @@ describe('Email identity and administrator boundaries', () => {
     });
     await adminSession(user.id);
     await expect(
-      identity.setRole(user.id, 'user', adminToken, null),
+      identity.setRole(user.id, 'user', adminToken, user.id),
     ).rejects.toThrow('至少保留一位管理员');
     await expect(
       identity.setRole(user.id, 'admin', 'stale-token', null),
