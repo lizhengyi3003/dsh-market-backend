@@ -1,5 +1,10 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {fetchUpstream, type FetchMetrics} from '../../src/http.js';
+
+// Keep retry tests independent of public DNS, as well as HTTP.
+vi.mock('node:dns/promises', () => ({
+  lookup: vi.fn(async () => [{address: '192.0.2.1', family: 4}]),
+}));
 afterEach(() => vi.unstubAllGlobals());
 describe('bounded upstream retries', () => {
   it('retries transient transport failures with a finite budget', async () => {
