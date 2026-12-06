@@ -66,7 +66,11 @@ export class CacheService {
     // File names come only from canonical artifact IDs, never request paths.
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
       throw new NotFoundException('缓存标识无效。');
-    return join(dataDir, 'artifacts', `${id}${partial ? '.part' : '.tgz'}`);
+    return join(
+      dataDir,
+      'artifacts',
+      `${id.toLowerCase()}${partial ? '.part' : '.tgz'}`,
+    );
   }
 
   async request(versionId: string, actorId: string | null = null) {
@@ -282,8 +286,10 @@ export class CacheService {
   }
 
   async remove(id: string, actorId: string | null = null): Promise<void> {
-    z.uuid().parse(id);
-    const row = await this.db.cachedArtifact.findUnique({where: {id}});
+    const artifactId = z.uuid().parse(id).toLowerCase();
+    const row = await this.db.cachedArtifact.findUnique({
+      where: {id: artifactId},
+    });
     if (!row) throw new NotFoundException('缓存不存在。');
     if (
       row.status === 'downloading' ||
@@ -291,13 +297,13 @@ export class CacheService {
       row.lastAccessedAt.getTime() > Date.now() - 60000
     )
       throw new ConflictException('缓存正在下载或最近仍在使用，请稍后清理。');
-    await this.db.cachedArtifact.delete({where: {id}});
+    await this.db.cachedArtifact.delete({where: {id: artifactId}});
     await Promise.all([
-      unlink(this.path(id)).catch(() => {}),
-      unlink(this.path(id, true)).catch(() => {}),
+      unlink(this.path(row.id)).catch(() => {}),
+      unlink(this.path(row.id, true)).catch(() => {}),
     ]);
     await this.db.auditLog.create({
-      data: {actorId, action: 'cache.remove', target: id},
+      data: {actorId, action: 'cache.remove', target: artifactId},
     });
   }
 
@@ -352,16 +358,18 @@ export class CacheService {
   }
 
   async file(id: string) {
-    z.uuid().parse(id);
-    const row = await this.db.cachedArtifact.findUnique({where: {id}});
+    const artifactId = z.uuid().parse(id).toLowerCase();
+    const row = await this.db.cachedArtifact.findUnique({
+      where: {id: artifactId},
+    });
     if (row?.status !== 'ready')
       throw new NotFoundException('已校验的缓存文件不存在。');
     await this.db.cachedArtifact.update({
-      where: {id},
+      where: {id: artifactId},
       data: {hits: {increment: 1}, lastAccessedAt: new Date()},
     });
     return {
-      path: this.path(id),
+      path: this.path(row.id),
       size: Number(row.size),
       integrity: row.actualHash,
     };

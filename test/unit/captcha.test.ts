@@ -102,6 +102,27 @@ describe('generic Go captcha adapter', () => {
     );
   });
 
+  it('does not accept failed slider or status responses as a passed challenge', async () => {
+    config.CAPTCHA_ENABLED = true;
+    config.CAPTCHA_SERVICE_URL = 'http://dsh-common-captcha:8080';
+    const fetch = vi
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({code: 200, data: 'failed'})),
+        ),
+      );
+    vi.stubGlobal('fetch', fetch);
+    const service = new BehaviorCaptchaService();
+    await expect(
+      service.check('test-captcha-key-123456', 80, 40),
+    ).resolves.toBe(false);
+    await expect(service.isPassed('test-captcha-key-123456')).resolves.toBe(
+      false,
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('rejects oversized provider responses and cancels the response stream', async () => {
     config.CAPTCHA_ENABLED = true;
     config.CAPTCHA_SERVICE_URL = 'http://dsh-common-captcha:8080';

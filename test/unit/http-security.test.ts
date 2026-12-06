@@ -3,12 +3,16 @@ import {createApp} from '../../src/app.js';
 import {Database} from '../../src/database.js';
 import {Queue} from '../../src/queue.js';
 import {config} from '../../src/config.js';
+import {CacheService} from '../../src/cache.js';
 
 it('protects private reads, sensitive errors and replayable writes at the HTTP boundary', async () => {
   const lifecycle = [
     vi.spyOn(Database.prototype, 'onModuleInit').mockResolvedValue(undefined),
     vi.spyOn(Queue.prototype, 'onModuleInit').mockResolvedValue(undefined),
     vi.spyOn(Queue.prototype, 'onModuleDestroy').mockResolvedValue(undefined),
+    vi
+      .spyOn(CacheService.prototype, 'file')
+      .mockRejectedValue(new Error('Unexpected artifact lookup')),
   ];
   const {app} = await createApp(false);
   try {
@@ -55,8 +59,15 @@ it('protects private reads, sensitive errors and replayable writes at the HTTP b
       headers: {origin: new URL(config.PUBLIC_URL).origin},
     });
     expect(logout.statusCode).toBe(200);
-    for (const url of ['/api/v1/cache', '/api/v1/sync/status'])
+    for (const url of [
+      '/api/v1/cache',
+      '/api/v1/sync/status',
+      '/npm/tarballs/%2e%2e%2fetc%2fpasswd.tgz',
+      '/npm/tarballs/not-a-uuid.tgz',
+      '/npm/tarballs/11111111-1111-4111-8111-111111111111.zip',
+    ])
       expect((await http.inject(url)).statusCode).toBe(404);
+    expect(CacheService.prototype.file).not.toHaveBeenCalled();
   } finally {
     await app.close();
     for (const spy of lifecycle) spy.mockRestore();
