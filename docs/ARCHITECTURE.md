@@ -48,10 +48,18 @@ flowchart LR
 
 ## 工程边界
 
-身份控制器负责严格解析参数和检查来源；IdentityService 负责验证码的一次消费、密码校验和角色边界；BehaviorCaptchaService 只适配私有 Go 服务且裁掉答案字段，EmailService 只处理邮件投递。验证码证明与 IP 绑定，注册与重置的 OTP 用途隔离。密码采用随机盐 scrypt，重置后注销全部普通会话。迁移保留历史 `user/admin` 验证码记录，并允许新的 `register/reset` 用途，应用镜像回退无需删除历史数据。
+`controllers/` 按 catalog、admin、identity、agent、public 划分 HTTP 边界，管理用户与角色接口归入 admin，身份控制器只负责公共账号验证。控制器负责严格解析参数和检查来源；IdentityService 负责验证码的一次消费、密码校验和角色边界；BehaviorCaptchaService 只适配私有 Go 服务且裁掉答案字段，EmailService 只处理邮件投递。验证码证明与 IP 绑定，注册与重置的 OTP 用途隔离。密码采用随机盐 scrypt，重置后注销全部普通会话。迁移保留历史 `user/admin` 验证码记录，并允许新的 `register/reset` 用途，应用镜像回退无需删除历史数据。
 
-界面样式按全局职责分为 `style.css`（基础、布局、页面）、`components.css`（共享控件外观）和 `motion.css`（统一时长、交互状态和动画）。需要测量元素尺寸的展开动效集中在 `motion.ts`，读取相同 CSS 动画变量，并遵循系统减少动态效果设置。Vue 组件不定义局部样式表。
+界面样式按全局职责分为 `style.css`（聚合 `styles/` 下的基础、布局、共享元素、页面及响应式文件）、`components.css`（共享控件外观）和 `motion.css`（统一时长、交互状态和动画）。需要测量元素尺寸的展开动效集中在 `motion.ts`，读取相同 CSS 动画变量，并遵循系统减少动态效果设置。Vue 组件不定义局部样式表。
 
 PostgreSQL 同时承载业务与 pg-boss 任务，适配单台 2 核约 3.4 GiB 服务器。缓存有 1 GiB 上限，单文件 64 MiB，Worker 按队列串行领取。此部署不是多机高可用；更新可能有短暂切换。数据库迁移先采用可兼容结构变更，应用回退不等于数据库自动回退。
 
 界面采用自定义 Vue/CSS 组件，使用 Material 风格的清晰导航、表单和反馈；没有引入首版计划中的 Vuetify。同步与 Agent 进度使用有界轮询，没有申报 SSE。上述调整减少运行依赖并使最终实现与实际验收一致。
+
+## 边缘保护与发布检查
+
+Cloudflare 配置以主机名 `dsh-market.feichuan.ltd` 限定：动态页面和 API 不缓存，静态哈希资源保留长缓存；免费托管 WAF、仓库/环境文件与 CMS 探测拦截、旧 TLS 拦截分别验证。注册验证码继续复用 Go 服务，应用层保留验证码、登录尝试和敏感写请求保护。不得因免费速率规则的表达式限制而扩大到同区域其他服务。
+
+管理、身份与助手响应统一 `private, no-store`，TLS early-data 写请求返回 425。管理查询缓存绑定账号和权限，登出取消并移除私有查询。GitHub CodeQL 扩展扫描、Dependabot 和 secret scanning 补充本地单测、隔离数据库集成与浏览器回归，均不替代人工边界检查。
+
+新密码使用 scrypt N=32768, r=8, p=3。旧 N=16384, r=8, p=1 哈希保留可登录，并在登录成功时用 compare-and-swap 升级。参考 OWASP Password Storage Cheat Sheet。

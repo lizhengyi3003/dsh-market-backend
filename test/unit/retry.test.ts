@@ -1,5 +1,9 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {fetchUpstream, type FetchMetrics} from '../../src/http.js';
+// Transport retries must not depend on DNS or the developer's local proxy.
+vi.mock('node:dns/promises', () => ({
+  lookup: vi.fn().mockResolvedValue([{address: '104.16.1.35', family: 4}]),
+}));
 afterEach(() => vi.unstubAllGlobals());
 describe('bounded upstream retries', () => {
   it('retries transient transport failures with a finite budget', async () => {

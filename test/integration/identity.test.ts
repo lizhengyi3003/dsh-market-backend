@@ -1,4 +1,4 @@
-import {createHash, randomUUID} from 'node:crypto';
+import {createHash, randomUUID, scryptSync} from 'node:crypto';
 import type {FastifyReply, FastifyRequest} from 'fastify';
 import {
   afterAll,
@@ -127,7 +127,7 @@ describe('Email identity and administrator boundaries', () => {
       where: {email: 'root@example.com'},
     });
     expect(user).toMatchObject({id: result.id, role: 'admin'});
-    expect(user.passwordHash).toMatch(/^scrypt\$16384\$8\$1\$/);
+    expect(user.passwordHash).toMatch(/^scrypt\$32768\$8\$3\$/);
     await expect(
       provisionFirstAdmin(db, 'second@example.com', 'a-strong-test-password'),
     ).rejects.toThrow('A site administrator already exists.');
@@ -173,10 +173,23 @@ describe('Email identity and administrator boundaries', () => {
     expect(
       (await db.user.findUniqueOrThrow({where: {email: input.email}}))
         .passwordHash,
-    ).toMatch(/^scrypt\$16384\$8\$1\$/);
+    ).toMatch(/^scrypt\$32768\$8\$3\$/);
     await expect(
       identity.login(input.email, 'wrong-test-password', '192.0.2.10', reply()),
     ).rejects.toThrow('邮箱或密码不正确');
+    const legacySalt = Buffer.from('00112233445566778899aabbccddeeff', 'hex');
+    const legacyHash = scryptSync('a-strong-test-password', legacySalt, 64, {
+      N: 16384,
+      r: 8,
+      p: 1,
+      maxmem: 64 * 1024 * 1024,
+    });
+    await db.user.update({
+      where: {email: input.email},
+      data: {
+        passwordHash: `scrypt$16384$8$1$${legacySalt.toString('hex')}$${legacyHash.toString('hex')}`,
+      },
+    });
     await expect(
       identity.login(
         input.email,
@@ -185,6 +198,10 @@ describe('Email identity and administrator boundaries', () => {
         reply(),
       ),
     ).resolves.toMatchObject({user: {email: input.email, role: 'user'}});
+    expect(
+      (await db.user.findUniqueOrThrow({where: {email: input.email}}))
+        .passwordHash,
+    ).toMatch(/^scrypt\$32768\$8\$3\$/);
   });
   it('commits failed verification attempts and blocks the correct code after five failures', async () => {
     const input = await challenge();

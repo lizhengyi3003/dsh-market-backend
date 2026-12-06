@@ -57,7 +57,7 @@ API 默认端口 4311；前端开发端口 4300。`PUBLIC_URL` 必须等于浏�
 
 `GET /api/v1/plugins/:id` 返回明确筛选的公开版本与来源，不包含上游请求游标、缓存错误、上游 tarball URL 或内部存储路径。`/versions` 单独查询版本。`GET /api/v1/tags`、`/sources`、`/stats` 提供筛选数据与公开概况。公开来源仅返回已启用来源的名称、地址、类型、插件数量和最近更新时间；公开统计不含缓存容量与命中记录。
 
-管理会话通过 `POST /api/v1/auth/login` 创建 HttpOnly Cookie，绑定到具体用户账号，并要求账号密码与邮箱验证码。首位管理员只能通过服务器端的一次性初始化命令创建；网站不提供公开初始化或自助提权入口。后台 API 统一位于 `/api/v1/admin/*`：`GET|POST /admin/sources`、`GET /admin/sync/status`、`POST /admin/sync`、`POST /admin/sync/:id/resume`、`GET /admin/cache`、`GET /admin/cache/versions?keyword=...`、`POST /admin/cache/jobs`、`DELETE /admin/cache/:id`、`GET /admin/users` 与 `GET /admin/audit`。旧版无前缀任务和缓存路径仍执行同一权限校验，以兼容滚动发布。
+管理会话通过 `POST /api/v1/auth/login` 创建 HttpOnly Cookie，绑定到具体用户账号，并要求账号密码与邮箱验证码。首位管理员只能通过服务器端的一次性初始化命令创建；网站不提供公开初始化或自助提权入口。后台 API 统一位于 `/api/v1/admin/*`：`GET|POST /admin/sources`、`GET /admin/sync/status`、`POST /admin/sync`、`POST /admin/sync/:id/resume`、`GET /admin/cache`、`GET /admin/cache/versions?keyword=...`、`POST /admin/cache/jobs`、`DELETE /admin/cache/:id`、`GET /admin/users` 与 `GET /admin/audit`。旧版无前缀任务和缓存接口已删除，统一返回 404；前后端应发布对应版本。
 
 权限名集中定义为 `sources.read/manage`、`sync.read/run`、`cache.read/manage`、`users.manage` 和 `audit.read`。管理员拥有全部权限；运营人员可读写同步与缓存；只读审计员可以查看来源、任务、缓存及审计记录。后端每次请求重新验证账号角色和所需权限，前端隐藏入口不作为授权。管理会话角色或密码变更后会撤销。
 
@@ -118,3 +118,5 @@ AGPL-3.0-only。运行修改版网络服务时按许可证向交互用户提供�
 ## Wiki
 
 [文档导航](docs/wiki/Home.md) · [GitHub Wiki](https://github.com/lizhengyi3003/dsh-market-backend/wiki)。Wiki 源文件与代码一同版本管理。
+
+本轮安全、代码、接口与部署检查见 [docs/AUDIT.md](docs/AUDIT.md)。

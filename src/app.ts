@@ -23,19 +23,17 @@ import {Auth} from './auth.js';
 import {CacheService} from './cache.js';
 import {Catalog} from './catalog.js';
 import {config} from './config.js';
-import {
-  AdminController,
-  AgentController,
-  CatalogController,
-  PublicController,
-} from './controllers.js';
+import {AdminController} from './controllers/admin.js';
+import {AgentController} from './controllers/agent.js';
+import {CatalogController} from './controllers/catalog.js';
+import {PublicController} from './controllers/public.js';
 import {Database} from './database.js';
 import {IndexService} from './index-service.js';
 import {Queue} from './queue.js';
 import {SyncService} from './sync.js';
 import {EmailService} from './email.js';
 import {IdentityService} from './identity.js';
-import {IdentityController} from './identity-controller.js';
+import {IdentityController} from './controllers/identity.js';
 import {BehaviorCaptchaService} from './captcha.js';
 import {AdminOverview} from './admin-overview.js';
 
@@ -95,13 +93,32 @@ export async function createApp(logging = true) {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     new FastifyAdapter({
-      trustProxy: true,
+      trustProxy: (_address, hop) => hop === 0,
       bodyLimit: 2 * 1024 * 1024,
       logger: false,
     }),
     {logger: logging ? ['log', 'warn', 'error'] : false},
   );
   const fastify = app.getHttpAdapter().getInstance();
+  fastify.addHook('onRequest', (request, reply, done) => {
+    // Authentication, verification images and operational data are never cacheable.
+    const path = request.url.split('?')[0] || '';
+    if (/^\/api\/v1\/(admin|auth|identity|agent)(?:\/|$)/.test(path)) {
+      reply.header('Cache-Control', 'private, no-store');
+      reply.header('Pragma', 'no-cache');
+    }
+    // TLS early data can be replayed; clients retry writes after the handshake.
+    if (
+      request.headers['early-data'] === '1' &&
+      !['GET', 'HEAD', 'OPTIONS'].includes(request.method)
+    ) {
+      void reply
+        .code(425)
+        .send({statusCode: 425, message: '请在安全连接建立后重试。'});
+      return;
+    }
+    done();
+  });
   fastify.addHook('preSerialization', (_request, _reply, payload, done) => {
     if (payload && typeof payload === 'object')
       done(
@@ -137,7 +154,7 @@ export async function createApp(logging = true) {
     new DocumentBuilder()
       .setTitle('DSH Market API')
       .setDescription(
-        'Persistent local plugin catalog, recoverable synchronization, verified artifact cache and read-only Agent tools. Public catalog queries need no login; Agent use requires a verified user session and management mutations require an administrator session.',
+        'Persistent local plugin catalog, recoverable synchronization, verified artifact cache and read-only Agent tools. Public catalog queries need no login; Agent use requires a verified user session. All management reads and writes require a permission-bound administrator session.',
       )
       .setVersion('1.0.0')
       .addCookieAuth('dsh_admin')

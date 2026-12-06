@@ -63,6 +63,9 @@ export class CacheService {
   ) {}
 
   path(id: string, partial = false): string {
+    // File names come only from canonical artifact IDs, never request paths.
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
+      throw new NotFoundException('缓存标识无效。');
     return join(dataDir, 'artifacts', `${id}${partial ? '.part' : '.tgz'}`);
   }
 

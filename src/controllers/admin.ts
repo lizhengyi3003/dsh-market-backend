@@ -1,4 +1,3 @@
-import {createReadStream} from 'node:fs';
 import {
   Body,
   Controller,
@@ -24,82 +23,24 @@ import {
 } from '@nestjs/swagger';
 import type {FastifyReply, FastifyRequest} from 'fastify';
 import {z} from 'zod';
-import {AgentService} from './agent.js';
-import {agentOptionsSchema} from './agent-options.js';
-import {Auth} from './auth.js';
-import {CacheService} from './cache.js';
-import {Catalog} from './catalog.js';
-import {Database} from './database.js';
-import {IndexService} from './index-service.js';
-import {SyncService} from './sync.js';
-import {config} from './config.js';
-import {validateUpstream} from './http.js';
-import {IdentityService} from './identity.js';
-import {AdminOverview} from './admin-overview.js';
-import {codeInput} from './identity-controller.js';
 
-@ApiTags('Catalog')
-@Controller('api/v1')
-export class CatalogController {
-  constructor(
-    @Inject(Catalog) private readonly catalog: Catalog,
-    @Inject(Auth) private readonly auth: Auth,
-  ) {}
+import {Auth} from '../auth.js';
+import {CacheService} from '../cache.js';
+import {Catalog} from '../catalog.js';
+import {Database} from '../database.js';
 
-  @Get('plugins')
-  @ApiOperation({summary: 'Query the persistent local catalog'})
-  @ApiQuery({name: 'keyword', required: false})
-  @ApiQuery({name: 'tag', required: false})
-  @ApiQuery({name: 'source_id', required: false})
-  @ApiQuery({name: 'page', required: false, type: Number})
-  @ApiQuery({name: 'page_size', required: false, type: Number})
-  @ApiQuery({
-    name: 'sort',
-    required: false,
-    enum: ['name', 'synced', 'relevance'],
-  })
-  list(@Query() query: unknown) {
-    return this.catalog.list(query);
-  }
+import {SyncService} from '../sync.js';
 
-  @Get('plugins/:id')
-  @ApiParam({name: 'id', format: 'uuid'})
-  detail(@Param('id') id: string) {
-    return this.catalog.detail(id);
-  }
-
-  @Get('plugins/:id/versions')
-  async versions(@Param('id') id: string) {
-    return {items: (await this.catalog.detail(id)).versions};
-  }
-
-  @Get('tags')
-  tags() {
-    return this.catalog.tags();
-  }
-
-  @Get('sources')
-  sources() {
-    return this.catalog.sources();
-  }
-
-  @Get('admin/sources')
-  @ApiCookieAuth('dsh_admin')
-  async adminSources(@Req() request: FastifyRequest) {
-    await this.auth.require(request, 'sources.read');
-    return this.catalog.adminSources();
-  }
-
-  @Get('stats')
-  stats() {
-    return this.catalog.stats();
-  }
-}
+import {validateUpstream} from '../http.js';
+import {IdentityService} from '../identity.js';
+import {AdminOverview} from '../admin-overview.js';
+import {codeInput} from '../identity-input.js';
 
 @ApiTags('Administration')
 @Controller('api/v1')
 export class AdminController {
   constructor(
+    @Inject(Catalog) private readonly catalog: Catalog,
     @Inject(AdminOverview) private readonly overview: AdminOverview,
     @Inject(Auth) private readonly auth: Auth,
     @Inject(SyncService) private readonly sync: SyncService,
@@ -107,6 +48,13 @@ export class AdminController {
     @Inject(CacheService) private readonly cache: CacheService,
     @Inject(IdentityService) private readonly identity: IdentityService,
   ) {}
+
+  @Get('admin/sources')
+  @ApiCookieAuth('dsh_admin')
+  async sources(@Req() request: FastifyRequest) {
+    await this.auth.require(request, 'sources.read');
+    return this.catalog.adminSources();
+  }
 
   @Get('admin/overview')
   @Header('Cache-Control', 'private, no-store')
@@ -179,7 +127,7 @@ export class AdminController {
     return this.auth.logout(request, reply);
   }
 
-  @Post(['sync', 'admin/sync'])
+  @Post('admin/sync')
   @ApiCookieAuth('dsh_admin')
   @ApiBody({
     schema: {
@@ -196,7 +144,7 @@ export class AdminController {
     return this.sync.trigger(body, principal.userId);
   }
 
-  @Get(['sync/status', 'admin/sync/status'])
+  @Get('admin/sync/status')
   @ApiCookieAuth('dsh_admin')
   @ApiQuery({name: 'source_id', required: false})
   @ApiQuery({name: 'task_id', required: false})
@@ -205,21 +153,21 @@ export class AdminController {
     return this.sync.status(query);
   }
 
-  @Post(['sync/:id/resume', 'admin/sync/:id/resume'])
+  @Post('admin/sync/:id/resume')
   @ApiCookieAuth('dsh_admin')
   async resume(@Param('id') id: string, @Req() request: FastifyRequest) {
     const principal = await this.auth.require(request, 'sync.run');
     return this.sync.resume(id, principal.userId);
   }
 
-  @Post(['sources', 'admin/sources'])
+  @Post('admin/sources')
   @ApiCookieAuth('dsh_admin')
   async source(@Body() body: unknown, @Req() request: FastifyRequest) {
     const principal = await this.auth.require(request, 'sources.manage');
     const input = z
-      .object({
+      .strictObject({
         name: z.string().trim().min(2).max(100),
-        url: z.url(),
+        url: z.url().max(2048),
         kind: z.enum(['index', 'npm']),
         maxEntries: z.number().int().min(1).max(3000).default(300),
         priority: z.number().int().min(1).max(1000).default(100),
@@ -237,7 +185,7 @@ export class AdminController {
     return row;
   }
 
-  @Get(['cache', 'admin/cache'])
+  @Get('admin/cache')
   @ApiCookieAuth('dsh_admin')
   async listCache(@Req() request: FastifyRequest) {
     await this.auth.require(request, 'cache.read');
@@ -258,7 +206,7 @@ export class AdminController {
     return this.cache.candidates(keyword);
   }
 
-  @Post(['cache/jobs', 'admin/cache/jobs'])
+  @Post('admin/cache/jobs')
   @ApiCookieAuth('dsh_admin')
   @ApiBody({
     schema: {
@@ -275,7 +223,7 @@ export class AdminController {
     );
   }
 
-  @Delete(['cache/:id', 'admin/cache/:id'])
+  @Delete('admin/cache/:id')
   @ApiCookieAuth('dsh_admin')
   async removeCache(@Param('id') id: string, @Req() request: FastifyRequest) {
     const principal = await this.auth.require(request, 'cache.manage');
@@ -293,142 +241,46 @@ export class AdminController {
       .parse(query);
     return this.identity.audit(page);
   }
-}
+  @Get('admin/users')
+  @ApiCookieAuth('dsh_admin')
+  @ApiQuery({name: 'page', required: false, type: Number})
+  @ApiQuery({name: 'email', required: false})
+  async users(@Query() query: unknown, @Req() request: FastifyRequest) {
+    await this.auth.require(request, 'users.manage');
+    const {page, email} = z
+      .object({
+        page: z.coerce.number().int().min(1).max(100000).default(1),
+        email: z.string().trim().max(254).default(''),
+      })
+      .parse(query);
+    return this.identity.users(page, email);
+  }
 
-@ApiTags('Agent')
-@Controller('api/v1/agent')
-export class AgentController {
-  constructor(
-    @Inject(AgentService) private readonly agent: AgentService,
-    @Inject(Auth) private readonly auth: Auth,
-    @Inject(IdentityService) private readonly identity: IdentityService,
-  ) {}
-
-  @Post('runs')
-  @ApiCookieAuth('dsh_user')
+  @Post('admin/users/:id/role')
+  @ApiCookieAuth('dsh_admin')
+  @ApiParam({name: 'id', format: 'uuid'})
   @ApiBody({
     schema: {
       type: 'object',
-      required: ['prompt'],
+      required: ['role'],
       properties: {
-        prompt: {type: 'string', minLength: 1},
-        webSearch: {type: 'boolean', default: false},
-        reasoningEffort: {
-          type: 'string',
-          enum: ['low', 'medium', 'high', 'xhigh'],
-          default: 'low',
-        },
-        fast: {type: 'boolean', default: false},
+        role: {type: 'string', enum: ['user', 'operator', 'auditor', 'admin']},
       },
     },
   })
-  async create(@Body() body: unknown, @Req() request: FastifyRequest) {
-    this.auth.checkOrigin(request);
-    const user = await this.identity.requireUser(request);
-    const {prompt, ...options} = agentOptionsSchema
-      .extend({prompt: z.string()})
-      .strict()
-      .parse(body);
-    return this.agent.create(prompt, request.ip, user.id, options);
-  }
-
-  @Get('runs/:id')
-  @ApiCookieAuth('dsh_user')
-  async get(@Param('id') id: string, @Req() request: FastifyRequest) {
-    const user = await this.identity.requireUser(request);
-    return this.agent.get(id, user.id);
-  }
-}
-
-@ApiTags('DSH integration')
-@Controller()
-export class PublicController {
-  constructor(
-    @Inject(IndexService) private readonly index: IndexService,
-    @Inject(Database) private readonly db: Database,
-    @Inject(CacheService) private readonly cache: CacheService,
-  ) {}
-
-  @Get('healthz')
-  health() {
-    return {status: 'ok', service: 'dsh-market', version: '1.0.0'};
-  }
-
-  @Get('readyz')
-  async ready() {
-    await this.db.$queryRaw`SELECT 1`;
-    return {status: 'ready'};
-  }
-
-  @Get('marketplace.json')
-  async marketplace(
-    @Query('mirror') mirror: string | undefined,
+  async role(
+    @Param('id') id: string,
+    @Body() body: unknown,
     @Req() request: FastifyRequest,
-    @Res({passthrough: true}) reply: FastifyReply,
   ) {
-    const result = await this.index.generate(mirror === '1');
-    reply
-      .header('Cache-Control', 'public, max-age=60')
-      .header('Access-Control-Allow-Origin', '*')
-      .header('ETag', result.etag);
-    if (request.headers['if-none-match'] === result.etag) {
-      reply.code(304);
-      return;
-    }
-    return result.index;
-  }
-
-  @Get('npm/tarballs/:filename')
-  async tarball(
-    @Param('filename') filename: string,
-    @Req() request: FastifyRequest,
-    @Res() reply: FastifyReply,
-  ) {
-    const file = await this.cache.file(filename.replace(/\.tgz$/, ''));
-    const range = request.headers.range;
-    reply
-      .header('Content-Type', 'application/octet-stream')
-      .header('Accept-Ranges', 'bytes')
-      .header('Cache-Control', 'public, max-age=31536000, immutable');
-    if (range) {
-      const match = /^bytes=(\d+)-(\d*)$/.exec(range);
-      const start = Number(match?.[1]);
-      const end = match?.[2] ? Number(match[2]) : file.size - 1;
-      if (!match || start > end || start >= file.size || end >= file.size)
-        return reply
-          .code(416)
-          .header('Content-Range', `bytes */${file.size}`)
-          .send();
-      return reply
-        .code(206)
-        .header('Content-Range', `bytes ${start}-${end}/${file.size}`)
-        .header('Content-Length', end - start + 1)
-        .send(createReadStream(file.path, {start, end}));
-    }
-    return reply
-      .header('Content-Length', file.size)
-      .send(createReadStream(file.path));
-  }
-
-  @Get('npm/:name')
-  metadata(@Param('name') name: string) {
-    return this.cache.registryMetadata(name);
-  }
-
-  @Get('npm/:scope/:name')
-  scopedMetadata(@Param('scope') scope: string, @Param('name') name: string) {
-    return this.cache.registryMetadata(`${scope}/${name}`);
-  }
-
-  @Get('api/v1/config')
-  runtime() {
-    return {
-      agentEnabled: Boolean(config.AGENT_API_KEY),
-      agentModel: config.AGENT_MODEL,
-      agentDailyLimit: null,
-      dshVersion: '0.2.2-rc.5',
-      indexUrl: `${config.PUBLIC_URL}/marketplace.json`,
-      sourceUrl: 'https://github.com/lizhengyi3003/dsh-market-backend',
-    };
+    const principal = await this.auth.require(request, 'users.manage');
+    return this.identity.setRole(
+      z.uuid().parse(id),
+      z
+        .strictObject({role: z.enum(['user', 'admin', 'operator', 'auditor'])})
+        .parse(body).role,
+      request.cookies.dsh_admin || '',
+      principal.userId,
+    );
   }
 }

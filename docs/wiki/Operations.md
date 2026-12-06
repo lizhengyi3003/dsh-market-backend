@@ -11,3 +11,5 @@ Actions 检查与生产依赖安全审计通过后构建 GHCR 镜像，以完整
 检查源站与公网 `/healthz`、`/readyz`、`/api/v1/plugins?page_size=1`、`/marketplace.json`。Go 服务通过专用网络别名接入，API 不应使用同一别名。`robots.txt` 与 sitemap 负责搜索引擎索引，权限仍由 API 会话校验。
 
 [完整部署、备份与恢复](https://github.com/lizhengyi3003/dsh-market-backend/blob/main/docs/OPERATIONS.md)
+
+最新安全与部署验证结果见[审查记录](https://github.com/lizhengyi3003/dsh-market-frontend/blob/main/docs/AUDIT.md)。

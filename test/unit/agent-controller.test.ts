@@ -1,7 +1,7 @@
 import {UnauthorizedException} from '@nestjs/common';
 import type {FastifyRequest} from 'fastify';
 import {describe, expect, it, vi} from 'vitest';
-import {AgentController} from '../../src/controllers.js';
+import {AgentController} from '../../src/controllers/agent.js';
 import type {AgentService} from '../../src/agent.js';
 import type {Auth} from '../../src/auth.js';
 import type {IdentityService} from '../../src/identity.js';

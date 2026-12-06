@@ -82,7 +82,11 @@ export class Auth {
     )
       throw new UnauthorizedException('请先登录管理员账户。');
     const user = session.user;
-    if (!user || (permission && !hasPermission(user.role, permission)))
+    if (
+      !user ||
+      !permissionsForRole(user.role).length ||
+      (permission && !hasPermission(user.role, permission))
+    )
       throw new ForbiddenException('当前账户没有执行此操作的权限。');
     return {
       userId: user.id,

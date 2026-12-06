@@ -14,12 +14,12 @@ export class UpstreamError extends Error {
 
 export function isPrivateAddress(ip: string): boolean {
   return (
-    /^(127\.|10\.|192\.168\.|169\.254\.|0\.|224\.|255\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
+    /^(127\.|10\.|192\.168\.|169\.254\.|0\.|(22[4-9]|23\d|24\d|25[0-5])\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|198\.(1[89])\.|192\.0\.0\.)/.test(
       ip,
     ) ||
     ip === '::1' ||
     ip === '::' ||
-    /^(fc|fd|fe80):/i.test(ip) ||
+    /^(f[cd][0-9a-f]{2}|fe[89ab][0-9a-f]|ff[0-9a-f]{2}):/i.test(ip) ||
     ip.toLowerCase().startsWith('::ffff:')
   );
 }

@@ -326,9 +326,9 @@ export class SyncService {
     });
     const byKey = new Map(existing.map(p => [p.upstreamId, p]));
     const present = new Set(entries.map(p => p.upstreamId));
-    let added = 0,
-      updated = 0,
-      unchanged = 0;
+    let added = 0;
+    let updated = 0;
+    let unchanged = 0;
     const now = new Date();
     await this.db.$transaction(
       async tx => {

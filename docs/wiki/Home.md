@@ -14,3 +14,5 @@ AI 助手先登录再使用；Enter 发送，Ctrl+Enter 换行。联网搜索和
 - [AGPL-3.0-only 许可证](https://github.com/lizhengyi3003/dsh-market-backend/blob/main/LICENSE)
 
 Wiki 的可审查源文件保存在本仓库 `docs/wiki`，变更应与代码一起更新。
+
+本轮安全与部署复核：[审查记录](https://github.com/lizhengyi3003/dsh-market-frontend/blob/main/docs/AUDIT.md)。

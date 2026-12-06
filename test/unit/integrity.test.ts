@@ -3,7 +3,11 @@ import {mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {afterEach, describe, expect, it} from 'vitest';
-import {resumeDecision, verifyIntegrity} from '../../src/cache.js';
+import {
+  CacheService,
+  resumeDecision,
+  verifyIntegrity,
+} from '../../src/cache.js';
 
 const folders: string[] = [];
 afterEach(async () => {
@@ -11,6 +15,16 @@ afterEach(async () => {
     await rm(folder, {recursive: true, force: true});
 });
 describe('artifact acceptance', () => {
+  it('rejects traversal and malformed artifact IDs before file access', () => {
+    for (const id of [
+      '../config',
+      '..\\config',
+      '/etc/passwd',
+      'bad-id',
+      'a/b',
+    ])
+      expect(() => CacheService.prototype.path(id)).toThrow('缓存标识无效');
+  });
   it('rejects tampering against the source digest and accepts exact bytes', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dsh-integrity-'));
     folders.push(dir);

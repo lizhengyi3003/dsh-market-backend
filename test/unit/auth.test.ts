@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {Auth} from '../../src/auth.js';
 import type {Database} from '../../src/database.js';
 
-function fixture(role: 'admin' | 'operator' | 'auditor' | null) {
+function fixture(role: 'admin' | 'operator' | 'auditor' | 'user' | null) {
   const token = 'permission-test-session';
   const session = role
     ? {
@@ -23,6 +23,12 @@ function fixture(role: 'admin' | 'operator' | 'auditor' | null) {
 }
 
 describe('administrator permissions', () => {
+  it('rejects a demoted account even when no specific permission was requested', async () => {
+    const {auth, request} = fixture('user');
+    await expect(auth.require(request)).rejects.toThrow(
+      '当前账户没有执行此操作的权限。',
+    );
+  });
   it('grants operators only their assigned operational permissions', async () => {
     const {auth, request} = fixture('operator');
     await expect(auth.require(request, 'sync.run')).resolves.toMatchObject({

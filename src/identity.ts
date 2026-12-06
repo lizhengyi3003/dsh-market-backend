@@ -22,7 +22,11 @@ import {config} from './config.js';
 import {Auth} from './auth.js';
 import {BehaviorCaptchaService} from './captcha.js';
 import {permissionsForRole} from './permissions.js';
-import {hashUserPassword, verifyUserPassword} from './password.js';
+import {
+  hashUserPassword,
+  needsPasswordRehash,
+  verifyUserPassword,
+} from './password.js';
 
 const hash = (value: string) =>
   createHash('sha256').update(value).digest('hex');
@@ -374,9 +378,31 @@ export class IdentityService {
         },
       },
     });
-    const updated = await this.db.user.update({
+    if (needsPasswordRehash(user.passwordHash)) {
+      const passwordHash = await hashUserPassword(password);
+      const upgraded = await this.db.user.updateMany({
+        where: {id: user.id, passwordHash: user.passwordHash},
+        data: {passwordHash, lastLoginAt: new Date()},
+      });
+      if (!upgraded.count) {
+        const current = await this.db.user.findUnique({where: {id: user.id}});
+        if (
+          !current ||
+          !current.passwordHash ||
+          !(await verifyUserPassword(password, current.passwordHash))
+        )
+          throw new UnauthorizedException(
+            '邮箱或密码不正确；旧账户请先找回密码。',
+          );
+      }
+    } else {
+      await this.db.user.update({
+        where: {id: user.id},
+        data: {lastLoginAt: new Date()},
+      });
+    }
+    const updated = await this.db.user.findUniqueOrThrow({
       where: {id: user.id},
-      data: {lastLoginAt: new Date()},
     });
     await this.createUserSession(updated, reply);
     return {user: {id: updated.id, email: updated.email, role: updated.role}};
@@ -487,6 +513,14 @@ export class IdentityService {
       )
         return null;
       if (!(await this.consumeChallenge(tx, input, 'admin'))) return null;
+      if (needsPasswordRehash(user.passwordHash)) {
+        const passwordHash = await hashUserPassword(password);
+        const upgraded = await tx.user.updateMany({
+          where: {id: user.id, passwordHash: user.passwordHash},
+          data: {passwordHash},
+        });
+        if (!upgraded.count) return null;
+      }
       await this.clearLoginAttempts(tx, email, ip);
       await tx.user.update({
         where: {id: user.id},

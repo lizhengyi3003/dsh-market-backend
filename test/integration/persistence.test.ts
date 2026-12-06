@@ -24,7 +24,8 @@ const queue = {send: vi.fn().mockResolvedValue(undefined)} as unknown as Queue;
 const sync = new SyncService(db, queue);
 const cache = new CacheService(db, queue);
 const catalog = new Catalog(db);
-let server: Server, origin: string;
+let server: Server;
+let origin: string;
 let indexFixture: unknown;
 let malformed = false;
 let artifactMode = 'range';
@@ -62,6 +63,8 @@ beforeAll(async () => {
     'TRUNCATE "Source", "Plugin", "PluginVersion", "SyncRecord", "SourceSnapshot", "StagedPlugin", "CachedArtifact", "AgentRun", "AgentToolCall", "AdminSession", "AuditLog" CASCADE',
   );
   server = createServer((request, response) => {
+    response.setHeader('Content-Type', 'application/json');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
     if (request.url === '/index.json') {
       response.setHeader('ETag', `"${fingerprint(indexFixture)}"`);
       response.end(malformed ? '{broken json' : JSON.stringify(indexFixture));

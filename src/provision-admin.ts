@@ -1,17 +1,12 @@
 import {stdin, stdout} from 'node:process';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
-import {z} from 'zod';
+import {
+  email as emailSchema,
+  password as passwordSchema,
+} from './identity-input.js';
 import {Database} from './database.js';
 import {hashUserPassword} from './password.js';
-
-const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
-const passwordSchema = z
-  .string()
-  .min(12)
-  .max(128)
-  .refine(value => Buffer.byteLength(value, 'utf8') <= 256)
-  .refine(value => /\S/.test(value));
 
 /** Creates or promotes the designated account only while no administrator exists. */
 export async function provisionFirstAdmin(

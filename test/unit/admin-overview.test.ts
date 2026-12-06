@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {AdminOverview} from '../../src/admin-overview.js';
-import {AdminController} from '../../src/controllers.js';
+import {AdminController} from '../../src/controllers/admin.js';
 import type {Database} from '../../src/database.js';
 import type {Catalog} from '../../src/catalog.js';
 import {permissionsForRole} from '../../src/permissions.js';
