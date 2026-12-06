@@ -1,7 +1,17 @@
 import {createReadStream} from 'node:fs';
-import {Controller, Get, Inject, Param, Query, Req, Res} from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Inject,
+  NotFoundException,
+  Param,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import {ApiTags} from '@nestjs/swagger';
 import type {FastifyReply, FastifyRequest} from 'fastify';
+import {z} from 'zod';
 
 import {CacheService} from '../cache.js';
 
@@ -54,7 +64,12 @@ export class PublicController {
     @Req() request: FastifyRequest,
     @Res() reply: FastifyReply,
   ) {
-    const file = await this.cache.file(filename.replace(/\.tgz$/, ''));
+    const artifactId = z
+      .uuid()
+      .safeParse(filename.endsWith('.tgz') ? filename.slice(0, -4) : '');
+    if (!artifactId.success)
+      throw new NotFoundException('已校验的缓存文件不存在。');
+    const file = await this.cache.file(artifactId.data);
     const range = request.headers.range;
     reply
       .header('Content-Type', 'application/octet-stream')

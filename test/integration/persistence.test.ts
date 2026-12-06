@@ -339,6 +339,9 @@ describe.sequential('artifact transport', () => {
     expect(artifactRequests).toBe(1);
     const file = await cache.file(jobs[0]!.id);
     expect(await readFile(file.path)).toEqual(payload);
+    const uppercaseFile = await cache.file(jobs[0]!.id.toUpperCase());
+    expect(uppercaseFile.path).toBe(file.path);
+    expect(await readFile(uppercaseFile.path)).toEqual(payload);
     const hit = await cache.request(versionId);
     expect(hit.cacheHit).toBe(true);
     expect(artifactRequests).toBe(1);

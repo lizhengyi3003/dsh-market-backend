@@ -171,9 +171,12 @@ export class SyncService {
         const buffer = await readBounded(response, undefined, m);
         raw = JSON.parse(buffer.toString('utf8'));
         const hash = createHash('sha256').update(buffer).digest('hex');
-        const relative = `snapshots/${hash}.json`;
-        await mkdir(join(dataDir, 'snapshots'), {recursive: true});
-        await writeFile(join(dataDir, relative), buffer);
+        const filename = `${hash}.json`;
+        // The digest fixes the filename independently of the upstream URL.
+        const relative = `snapshots/${filename}`;
+        const snapshotDirectory = join(dataDir, 'snapshots');
+        await mkdir(snapshotDirectory, {recursive: true});
+        await writeFile(join(snapshotDirectory, filename), buffer);
         const snapshot = await this.db.sourceSnapshot.create({
           data: {
             sourceId: task.sourceId,
