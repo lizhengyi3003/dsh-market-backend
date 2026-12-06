@@ -3,7 +3,9 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
+  Header,
   HttpCode,
   Inject,
   Param,
@@ -33,6 +35,7 @@ import {SyncService} from './sync.js';
 import {config} from './config.js';
 import {validateUpstream} from './http.js';
 import {IdentityService} from './identity.js';
+import {AdminOverview} from './admin-overview.js';
 import {codeInput} from './identity-controller.js';
 
 @ApiTags('Catalog')
@@ -97,12 +100,26 @@ export class CatalogController {
 @Controller('api/v1')
 export class AdminController {
   constructor(
+    @Inject(AdminOverview) private readonly overview: AdminOverview,
     @Inject(Auth) private readonly auth: Auth,
     @Inject(SyncService) private readonly sync: SyncService,
     @Inject(Database) private readonly db: Database,
     @Inject(CacheService) private readonly cache: CacheService,
     @Inject(IdentityService) private readonly identity: IdentityService,
   ) {}
+
+  @Get('admin/overview')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiCookieAuth('dsh_admin')
+  @ApiOperation({
+    summary: 'Permission-scoped administrative aggregates and recent activity',
+  })
+  async getOverview(@Req() request: FastifyRequest) {
+    const principal = await this.auth.require(request);
+    if (!principal.permissions.length)
+      throw new ForbiddenException('当前账户没有管理权限。');
+    return this.overview.get(principal.permissions);
+  }
 
   @Post('auth/login')
   @HttpCode(200)

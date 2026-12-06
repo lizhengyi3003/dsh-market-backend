@@ -10,6 +10,8 @@
 - DSH 索引：[marketplace.json](https://dsh-market.feichuan.ltd/marketplace.json)
 - 前端：[dsh-market-frontend](https://github.com/lizhengyi3003/dsh-market-frontend)
 
+管理首页使用 `GET /api/v1/admin/overview` 汇总全量统计与有界近期记录。每个数据区块按当前管理权限读取，响应禁止缓存；接口不会执行同步、下载、清理或权限变更。
+
 ## 环境与启动
 
 固定基线：Node.js 24.19.0、pnpm 12.15.0、PostgreSQL 17、DSH 0.2.2-rc.5、format 1。具体库版本见 `pnpm-lock.yaml`。

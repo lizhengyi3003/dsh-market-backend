@@ -26,6 +26,8 @@ flowchart LR
 
 ## 数据一致性
 
+管理概览由独立 `AdminOverview` 只读服务汇总，`GET /api/v1/admin/overview` 要求绑定账号的有效管理会话，响应禁止缓存。用户统计、审计记录、来源、同步和缓存分别检查原有权限；没有权限的部分返回 `null`，对应数据库查询也不会执行。总量由数据库聚合计算，不从最多 40 条同步或 100 条缓存的列表估算；来源最多返回 6 项，同步和审计最多各 5 项，只选择概览需要的字段，不包含存储路径、快照或凭据。同步成功率按最近 24 小时完成的成功、失败、中断任务计算，无完成记录时返回 `null`。
+
 来源获取和校验、完整快照、规范化暂存、事务发布形成明确边界。任务中断不让目录处于部分新旧混合状态。SourceSnapshot、StagedPlugin 和 SyncRecord.cursor 保存恢复依据。进程崩溃后 Worker 识别失去心跳的任务，管理员恢复已保存进度。
 
 唯一约束分别为 Plugin(sourceId,upstreamId)、PluginVersion(pluginId,version)、StagedPlugin(syncId,upstreamId)、CachedArtifact(versionId)。数据库 advisory transaction lock 串行化同来源触发和同文件创建；条件更新只允许一个 Worker 领取任务。数据库约束保障最终幂等，不依赖消息只投递一次。

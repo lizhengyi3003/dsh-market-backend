@@ -37,6 +37,7 @@ import {EmailService} from './email.js';
 import {IdentityService} from './identity.js';
 import {IdentityController} from './identity-controller.js';
 import {BehaviorCaptchaService} from './captcha.js';
+import {AdminOverview} from './admin-overview.js';
 
 @Catch()
 class ErrorFilter implements ExceptionFilter {
@@ -74,6 +75,7 @@ class ErrorFilter implements ExceptionFilter {
     IdentityController,
   ],
   providers: [
+    AdminOverview,
     Database,
     Queue,
     Catalog,
