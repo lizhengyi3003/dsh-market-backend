@@ -1,6 +1,6 @@
 # 运行、验证与更新
 
-固定运行基线：Node.js 24.19.0、pnpm 12.15.0、PostgreSQL 17。安装使用锁文件：`pnpm install --frozen-lockfile`。运行步骤和环境变量以[仓库 README](https://github.com/lizhengyi3003/dsh-market-backend/blob/main/README.md)为准；真实密钥不写入仓库或 Wiki。
+固定运行基线：Node.js 24.23.0、pnpm 12.15.0、PostgreSQL 17。安装使用锁文件：`pnpm install --frozen-lockfile`。运行步骤和环境变量以[仓库 README](https://github.com/lizhengyi3003/dsh-market-backend/blob/main/README.md)为准；真实密钥不写入仓库或 Wiki。
 
 提交前执行 `pnpm lint`、`pnpm format:check`、`pnpm test`、`pnpm build`。数据库变更必须在专用 `dsh_market_test` 数据库执行迁移和集成测试。浏览器测试覆盖密码注册/登录、Go 拼图交互、助手选项、取消弹窗、快捷键、搜索与移动端溢出。管理员实登需要由私有环境提供测试密码。
 
