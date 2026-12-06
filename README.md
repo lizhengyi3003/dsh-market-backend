@@ -14,7 +14,7 @@
 
 ## 环境与启动
 
-固定基线：Node.js 24.19.0、pnpm 12.15.0、PostgreSQL 17、DSH 0.2.2-rc.5、format 1。具体库版本见 `pnpm-lock.yaml`。
+固定基线：Node.js 24.23.0、pnpm 12.15.0、PostgreSQL 17、DSH 0.2.2-rc.5、format 1。具体库版本见 `pnpm-lock.yaml`。
 
 ```sh
 pnpm install --frozen-lockfile
