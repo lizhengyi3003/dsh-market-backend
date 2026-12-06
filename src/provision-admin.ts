@@ -5,7 +5,7 @@ import {z} from 'zod';
 import {Database} from './database.js';
 import {hashUserPassword} from './password.js';
 
-const emailSchema = z.email().trim().toLowerCase().max(254);
+const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
 const passwordSchema = z
   .string()
   .min(12)
