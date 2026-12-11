@@ -121,7 +121,6 @@ AGPL-3.0-only。运行修改版网络服务时按许可证向交互用户提供�
 
 本轮安全、代码、接口与部署检查见 [docs/AUDIT.md](docs/AUDIT.md)。
 
-
 ## 项目维护
 
 [开发与自动化约定](docs/DEVELOPMENT.md) · [项目导航](https://github.com/lizhengyi3003)
