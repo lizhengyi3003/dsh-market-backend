@@ -1,14 +1,68 @@
 version: 2
 updates:
-  - package-ecosystem: npm
-    directory: /
-    schedule: {interval: weekly}
-    open-pull-requests-limit: 5
-    groups:
-      nonbreaking: {patterns: ['*'], update-types: [minor, patch]}
-  - package-ecosystem: github-actions
-    directory: /
-    schedule: {interval: weekly}
-  - package-ecosystem: docker
-    directory: /
-    schedule: {interval: monthly}
+- package-ecosystem: npm
+  directory: /
+  schedule:
+    interval: weekly
+    day: monday
+    time: 04:00
+    timezone: Asia/Shanghai
+  open-pull-requests-limit: 3
+  groups:
+    compatible:
+      patterns:
+      - '*'
+      update-types:
+      - minor
+      - patch
+    security:
+      applies-to: security-updates
+      patterns:
+      - '*'
+      update-types:
+      - minor
+      - patch
+- package-ecosystem: github-actions
+  directory: /
+  schedule:
+    interval: weekly
+    day: monday
+    time: 04:00
+    timezone: Asia/Shanghai
+  open-pull-requests-limit: 3
+  groups:
+    compatible:
+      patterns:
+      - '*'
+      update-types:
+      - minor
+      - patch
+    security:
+      applies-to: security-updates
+      patterns:
+      - '*'
+      update-types:
+      - minor
+      - patch
+- package-ecosystem: docker
+  directory: /
+  schedule:
+    interval: weekly
+    day: monday
+    time: 04:00
+    timezone: Asia/Shanghai
+  open-pull-requests-limit: 3
+  groups:
+    compatible:
+      patterns:
+      - '*'
+      update-types:
+      - minor
+      - patch
+    security:
+      applies-to: security-updates
+      patterns:
+      - '*'
+      update-types:
+      - minor
+      - patch
