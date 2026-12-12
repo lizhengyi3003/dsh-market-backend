@@ -1,6 +1,6 @@
 # 参与贡献
 
-使用 Node.js 24.19.0 和 pnpm 12.15.0。先阅读 README、接口契约和相关设计决策，再提交最小完整修改。
+使用 Node.js 24.23.0 和 pnpm 12.15.0。先阅读 README、接口契约和相关设计决策，再提交最小完整修改。
 
 代码遵循 Google TypeScript Style Guide 的命名、清晰类型、模块边界和注释原则；格式由仓库 Prettier 配置统一，框架模板使用 Vue/NestJS 约定。运行 `pnpm lint`、`pnpm format:check`、`pnpm test` 和 `pnpm build`；涉及真实数据库的修改还需在专用测试数据库运行集成测试。
 
